@@ -1,6 +1,7 @@
 const express = require('express');
 const {
     createInternship,
+    updateInternship,
     getMyInternships,
     getInternshipById,
     updateInternshipDocuments,
@@ -15,6 +16,7 @@ router.use(verifyToken);
 // Student Only Routes
 router.post('/', authorizeRoles('STUDENT'), createInternship);
 router.get('/my', authorizeRoles('STUDENT'), getMyInternships);
+router.patch('/:id', authorizeRoles('STUDENT'), updateInternship);
 router.patch('/:id/documents', authorizeRoles('STUDENT'), updateInternshipDocuments);
 router.patch('/:id/exit-survey', authorizeRoles('STUDENT'), submitExitSurvey);
 

@@ -430,3 +430,40 @@ Add a global fetch error interceptor pattern — in every `try/catch`, if error 
 4. **Internship validation** — Backend enforces required internship fields (`company_name`, `role_title`, `expected_start_date`, `expected_end_date`, `mode`, `internship_type`) and at least one supporting document.
 5. **Offer letter received mapping** — Backend stores `offer_letter_received` as boolean. Frontend may send `"Yes"/"No"` or boolean values.
 6. **Token expiry** — Supabase JWTs expire after 1 hour. If a 401 is received mid-session, clear local storage and redirect to login. For production, implement token refresh using `supabase.auth.refreshSession()`.
+
+---
+
+## Latest Updates (2026-03-27)
+
+### Implemented Fixes
+
+1. **In-charge logout now works**
+   - File: `client/src/Pages/Faculty/FacultyNavbar.jsx`
+   - Added `useNavigate`, `handleLogout`, and button `onClick`.
+   - Logout behavior now clears:
+     - `localStorage.access_token`
+     - `localStorage.user`
+   - Redirects to `/login`.
+
+2. **Student "Add Missing Document" workspace flow stabilized**
+   - File: `client/src/Pages/Student/MyInternship.jsx`
+   - Added upload timeout protection to prevent indefinite loading spinner.
+   - After Supabase upload succeeds, frontend now syncs documents to backend:
+     - `PATCH /api/internships/:id/documents`
+     - Body: `{ supporting_documents: [...] }`
+   - Added stronger error surfacing and ensured loader reset in `finally`.
+   - Upload input is reset after each attempt to allow immediate retry.
+
+### Frontend Behavior Expectations (Post-Fix)
+
+1. In internship workspace modal, uploading a missing document should:
+   - Show spinner while uploading.
+   - Stop spinner on success or failure.
+   - Persist document after page refresh (because backend is now patched).
+
+2. If upload/network stalls, user should get a timeout error instead of endless loading.
+
+### Backend Dependency Check
+
+For workspace document sync to persist correctly, this endpoint must exist and be deployed:
+- `PATCH /api/internships/:id/documents` (student-owned internship only)

@@ -93,11 +93,11 @@ export const RequestSlideOver = ({ requestId, onClose, onRefresh }) => {
                                 <div className="grid grid-cols-2 gap-4">
                                     <div>
                                         <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Company</p>
-                                        <p className="font-semibold text-sm text-gray-800">{request.internships?.company_name}</p>
+                                        <p className="font-semibold text-sm text-gray-800">{request.internships?.company_name || 'Not linked'}</p>
                                     </div>
                                     <div>
                                         <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Role</p>
-                                        <p className="font-semibold text-sm text-gray-800">{request.internships?.role_title}</p>
+                                        <p className="font-semibold text-sm text-gray-800">{request.internships?.role_title || '-'}</p>
                                     </div>
                                     <div className="col-span-2">
                                         <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Request Type</p>

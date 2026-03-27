@@ -769,7 +769,20 @@ const DOCUMENT_CATEGORIES = [
   'Internship Report'
 ];
 
-const INTERNSHIP_TYPES = ['CDC', 'Off Campus', 'Research'];
+const INTERNSHIP_TYPES = [
+  'Research Intern -- intra dept',
+  'Research Intern -- off campus',
+  'CDC Intern',
+  'Off campus'
+];
+
+const ACCEPTED_FILE_EXTENSIONS = ['.pdf', '.doc', '.docx'];
+const ACCEPTED_FILE_MIME_TYPES = [
+  'application/pdf',
+  'application/msword',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+];
+const SUPPORTED_DOC_ACCEPT_ATTR = '.pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 const TECH_STACK_OPTIONS = [
   'React', 'Next.js', 'Vue', 'Angular', 'Node.js', 'Python', 'Django',
@@ -812,6 +825,7 @@ export default function MyInternship() {
   const [view, setView] = useState('list');
   const [internships, setInternships] = useState([]);
   const [selectedIntern, setSelectedIntern] = useState(null);
+  const [editingInternshipId, setEditingInternshipId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
   const [workspaceUploading, setWorkspaceUploading] = useState(false);
@@ -828,7 +842,7 @@ export default function MyInternship() {
     stipend: '',
     company_linkedin: '',
     supporting_documents: [],
-    internship_type: 'Product Based',
+    internship_type: INTERNSHIP_TYPES[0],
     map_for_credits: false,
     reporting_xx1: '',
     reporting_xx2: '',
@@ -895,10 +909,22 @@ export default function MyInternship() {
     return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timeoutId));
   };
 
+  const isSupportedDocumentFile = (file) => {
+    const lowerName = String(file?.name || '').toLowerCase();
+    const hasAllowedExtension = ACCEPTED_FILE_EXTENSIONS.some((ext) => lowerName.endsWith(ext));
+    const hasAllowedMime = ACCEPTED_FILE_MIME_TYPES.includes(file?.type);
+    return hasAllowedExtension || hasAllowedMime;
+  };
+
   // ── In-form document upload ────────────────────────────────────────────────
   const handleDocumentUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    if (!isSupportedDocumentFile(file)) {
+      alert('Only PDF or Word files (.pdf, .doc, .docx) are allowed.');
+      e.target.value = '';
+      return;
+    }
     if (!documentName.trim()) { alert('Please provide a document name before uploading.'); return; }
     setUploading(true);
     try {
@@ -938,10 +964,18 @@ export default function MyInternship() {
   const handleWorkspaceUpload = async (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    if (!isSupportedDocumentFile(file)) {
+      alert('Only PDF or Word files (.pdf, .doc, .docx) are allowed.');
+      e.target.value = '';
+      return;
+    }
     if (!workspaceDocCategory) { alert('Please select a document category first.'); return; }
     setWorkspaceUploading(true);
     try {
       if (!selectedIntern?.id) throw new Error('No internship selected. Please reopen this workspace and try again.');
+      if (selectedIntern.verification_status === 'VERIFIED') {
+        throw new Error('This internship is already verified. Student-side edits are locked.');
+      }
       const publicUrl = await withTimeout(uploadToSupabase(file), 30000, 'Upload timed out. Please check your internet and try again.');
       const newDoc = { name: workspaceDocCategory, url: publicUrl };
       const updatedDocs = [...(selectedIntern.supporting_documents || []), newDoc];
@@ -988,25 +1022,32 @@ export default function MyInternship() {
     if (fieldErrors.reporting_xx3 || fieldErrors.reporting_xx4) return;
     const payload = { ...formData, supporting_documents: formData.supporting_documents };
     try {
-      const res = await fetch(`${API_BASE}/api/internships`, {
-        method: 'POST',
+      const isEditMode = Boolean(editingInternshipId);
+      const res = await fetch(`${API_BASE}/api/internships${isEditMode ? `/${editingInternshipId}` : ''}`, {
+        method: isEditMode ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify(payload),
       });
       const result = await res.json();
-      if (result.success) {
-        setInternships([...internships, result.data]);
-        setView('list');
-        setFormData({
-          company_name: '', role_title: '', expected_start_date: '', expected_end_date: '',
-          mode: 'ONSITE', location: '', stipend: '', company_linkedin: '',
-          supporting_documents: [], internship_type: 'Product Based', map_for_credits: false,
-          reporting_xx1: '', reporting_xx2: '', reporting_xx3: '', reporting_xx4: '',
-        });
-        setFieldErrors({ reporting_xx3: '', reporting_xx4: '' });
+      if (!res.ok || !result.success) {
+        throw new Error(result.error || 'Failed to save internship');
       }
+      if (isEditMode) {
+        setInternships(prev => prev.map(i => i.id === result.data.id ? result.data : i));
+      } else {
+        setInternships(prev => [...prev, result.data]);
+      }
+      setView('list');
+      setEditingInternshipId(null);
+      setFormData({
+        company_name: '', role_title: '', expected_start_date: '', expected_end_date: '',
+        mode: 'ONSITE', location: '', stipend: '', company_linkedin: '',
+        supporting_documents: [], internship_type: INTERNSHIP_TYPES[0], map_for_credits: false,
+        reporting_xx1: '', reporting_xx2: '', reporting_xx3: '', reporting_xx4: '',
+      });
+      setFieldErrors({ reporting_xx3: '', reporting_xx4: '' });
     } catch (err) {
-      alert('Post failed: ' + err.message);
+      alert('Save failed: ' + err.message);
     }
   };
 
@@ -1014,14 +1055,56 @@ export default function MyInternship() {
     setInternships(prev => prev.filter(i => i.id !== id));
   };
 
-  const handleSurveySubmit = () => {
-    const updated = { ...selectedIntern, activity_status: 'Completed', survey };
-    setSelectedIntern(updated);
-    setInternships(prev => prev.map(i => i.id === updated.id ? updated : i));
-    setView('list');
-    setSelectedIntern(null);
-    setSurveyStep(1);
-    setSurvey({ tech_stack: [], project_summary: '', roles_skills: '', industry_mentors: '', learning_rating: 7, ppo_received: '' });
+  const openEditInternship = (intern) => {
+    if (!intern || intern.verification_status === 'VERIFIED') {
+      alert('Verified internships cannot be edited from student side.');
+      return;
+    }
+    setEditingInternshipId(intern.id);
+    setFormData({
+      company_name: intern.company_name || '',
+      role_title: intern.role_title || '',
+      expected_start_date: intern.expected_start_date || '',
+      expected_end_date: intern.expected_end_date || '',
+      mode: intern.mode || 'ONSITE',
+      location: intern.location || '',
+      stipend: intern.stipend || '',
+      company_linkedin: intern.company_linkedin || '',
+      supporting_documents: intern.supporting_documents || [],
+      internship_type: intern.internship_type || INTERNSHIP_TYPES[0],
+      map_for_credits: Boolean(intern.map_for_credits),
+      reporting_xx1: intern.reporting_authority_name || '',
+      reporting_xx2: intern.reporting_authority_designation || '',
+      reporting_xx3: intern.reporting_authority_email || '',
+      reporting_xx4: intern.reporting_authority_phone || '',
+    });
+    setFieldErrors({ reporting_xx3: '', reporting_xx4: '' });
+    setDocumentName(DOCUMENT_CATEGORIES[0]);
+    setView('form');
+  };
+
+  const handleSurveySubmit = async () => {
+    if (!selectedIntern?.id) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/internships/${selectedIntern.id}/exit-survey`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify(survey),
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        throw new Error(result.error || 'Failed to submit exit survey');
+      }
+      const updated = result.data || { ...selectedIntern, activity_status: 'Completed', exit_survey: survey };
+      setSelectedIntern(updated);
+      setInternships(prev => prev.map(i => i.id === updated.id ? updated : i));
+      setView('list');
+      setSelectedIntern(null);
+      setSurveyStep(1);
+      setSurvey({ tech_stack: [], project_summary: '', roles_skills: '', industry_mentors: '', learning_rating: 7, ppo_received: '' });
+    } catch (err) {
+      alert(err.message || 'Failed to submit exit survey');
+    }
   };
 
   const toggleTech = (tech) => {
@@ -1160,7 +1243,7 @@ export default function MyInternship() {
                 </div>
 
                 {/* PPO Received — only shown for type a and b, not c */}
-                {selectedIntern.internship_type !== 'Research' && (
+                {!String(selectedIntern.internship_type || '').startsWith('Research Intern') && (
                   <div className="space-y-1.5">
                     <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">PPO Received?</label>
                     <select
@@ -1219,7 +1302,17 @@ export default function MyInternship() {
           <header className="flex justify-between items-center mb-10">
             <h1 className="text-3xl font-black text-slate-900 tracking-tight">My Internships</h1>
             <button
-              onClick={() => setView('form')}
+              onClick={() => {
+                setEditingInternshipId(null);
+                setFormData({
+                  company_name: '', role_title: '', expected_start_date: '', expected_end_date: '',
+                  mode: 'ONSITE', location: '', stipend: '', company_linkedin: '',
+                  supporting_documents: [], internship_type: INTERNSHIP_TYPES[0], map_for_credits: false,
+                  reporting_xx1: '', reporting_xx2: '', reporting_xx3: '', reporting_xx4: '',
+                });
+                setFieldErrors({ reporting_xx3: '', reporting_xx4: '' });
+                setView('form');
+              }}
               className="bg-[#0047AB] text-white p-3 rounded-2xl hover:bg-blue-800 transition-all flex items-center gap-2"
             >
               <Plus size={24} strokeWidth={2.5} />
@@ -1265,12 +1358,24 @@ export default function MyInternship() {
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <button
-                      onClick={(e) => { e.stopPropagation(); handleDelete(item.id); }}
-                      className="p-2 rounded-full text-slate-200 hover:text-red-400 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-all"
-                    >
-                      <Trash2 size={18} />
-                    </button>
+                    {item.verification_status !== 'VERIFIED' && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); openEditInternship(item); }}
+                        className="p-2 rounded-full text-slate-200 hover:text-[#0047AB] hover:bg-blue-50 opacity-0 group-hover:opacity-100 transition-all"
+                        title="Edit internship details"
+                      >
+                        <Edit3 size={18} />
+                      </button>
+                    )}
+                    {item.verification_status !== 'VERIFIED' && (
+                      <button
+                        onClick={(e) => { e.stopPropagation(); handleDelete(item.id); }}
+                        className="p-2 rounded-full text-slate-200 hover:text-red-400 hover:bg-red-50 opacity-0 group-hover:opacity-100 transition-all"
+                        title="Remove from list"
+                      >
+                        <Trash2 size={18} />
+                      </button>
+                    )}
                     <button
                       onClick={() => setSelectedIntern(item)}
                       className="p-2 hover:bg-slate-50 rounded-full transition-colors"
@@ -1337,6 +1442,19 @@ export default function MyInternship() {
                 <ClipboardList size={18} /> Request Document
               </button>
 
+              {selectedIntern.verification_status !== 'VERIFIED' ? (
+                <button
+                  onClick={() => openEditInternship(selectedIntern)}
+                  className="w-full bg-slate-100 text-slate-700 py-3 rounded-2xl font-bold flex items-center justify-center gap-2 hover:bg-slate-200 transition-all"
+                >
+                  <Edit3 size={16} /> Edit Internship Details
+                </button>
+              ) : (
+                <div className="w-full p-3 rounded-2xl border border-emerald-100 bg-emerald-50 text-emerald-700 text-xs font-bold">
+                  Internship verified by faculty. Editing is locked.
+                </div>
+              )}
+
               {locked ? (
                 <div className="w-full p-4 rounded-2xl border-2 border-amber-200 bg-amber-50 flex items-start gap-3">
                   <Lock size={18} className="text-amber-500 mt-0.5 flex-shrink-0" />
@@ -1389,7 +1507,7 @@ export default function MyInternship() {
                 <p className="text-xs text-slate-400">No documents uploaded.</p>
               )}
 
-              {availableCats.length > 0 && (
+              {selectedIntern.verification_status !== 'VERIFIED' && availableCats.length > 0 && (
                 <div className="pt-4 border-t border-slate-100 space-y-3">
                   <h5 className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Add Missing Document</h5>
                   <select
@@ -1409,7 +1527,13 @@ export default function MyInternship() {
                           ? <span className="text-xs font-bold text-emerald-600 flex items-center gap-1.5"><CheckCircle2 size={14} /> Uploaded!</span>
                           : <span className="text-xs font-bold text-slate-500 group-hover:text-[#0047AB] flex items-center gap-2"><Upload size={13} /> Upload File</span>
                       }
-                      <input type="file" onChange={handleWorkspaceUpload} className="absolute inset-0 opacity-0 cursor-pointer" disabled={workspaceUploading} />
+                      <input
+                        type="file"
+                        accept={SUPPORTED_DOC_ACCEPT_ATTR}
+                        onChange={handleWorkspaceUpload}
+                        className="absolute inset-0 opacity-0 cursor-pointer"
+                        disabled={workspaceUploading}
+                      />
                     </div>
                   )}
                 </div>
@@ -1429,10 +1553,18 @@ export default function MyInternship() {
   return (
     <div className="min-h-screen bg-[#F8FAFC] p-8 lg:p-12 overflow-y-auto">
       <div className="max-w-2xl mx-auto bg-white p-10 rounded-[32px] border shadow-xl relative">
-        <button onClick={() => setView('list')} className="absolute right-8 top-8 text-slate-300">
+        <button
+          onClick={() => {
+            setView('list');
+            setEditingInternshipId(null);
+          }}
+          className="absolute right-8 top-8 text-slate-300"
+        >
           <X size={24} />
         </button>
-        <h2 className="text-2xl font-black text-slate-900 mb-8">New Internship Application</h2>
+        <h2 className="text-2xl font-black text-slate-900 mb-8">
+          {editingInternshipId ? 'Edit Internship Application' : 'New Internship Application'}
+        </h2>
 
         <form onSubmit={handleAddInternship} className="space-y-6">
           <div className="grid grid-cols-2 gap-4">
@@ -1639,7 +1771,13 @@ export default function MyInternship() {
                     ? <Loader2 className="animate-spin text-[#0047AB]" />
                     : <span className="text-xs font-bold text-slate-500 group-hover:text-[#0047AB] flex items-center gap-2"><Upload size={14} /> Upload File</span>
                   }
-                  <input type="file" onChange={handleDocumentUpload} className="absolute inset-0 opacity-0 cursor-pointer" disabled={uploading} />
+                  <input
+                    type="file"
+                    accept={SUPPORTED_DOC_ACCEPT_ATTR}
+                    onChange={handleDocumentUpload}
+                    className="absolute inset-0 opacity-0 cursor-pointer"
+                    disabled={uploading}
+                  />
                 </div>
               </div>
             </div>
@@ -1669,7 +1807,7 @@ export default function MyInternship() {
                   : 'bg-slate-200 text-slate-400 cursor-not-allowed'
               }`}
             >
-              Confirm & Add <ArrowRight size={18} />
+              {editingInternshipId ? 'Save Changes' : 'Confirm & Add'} <ArrowRight size={18} />
             </button>
           </div>
         </form>

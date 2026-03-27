@@ -9,6 +9,12 @@ export default function StudentProfile() {
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [passwordSaving, setPasswordSaving] = useState(false);
+  const [passwordForm, setPasswordForm] = useState({
+    current_password: '',
+    new_password: '',
+    confirm_password: ''
+  });
 
   const [profile, setProfile] = useState({
     full_name: "",
@@ -74,6 +80,46 @@ export default function StudentProfile() {
       alert("Error: " + err.message);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleUpdatePassword = async () => {
+    const { current_password, new_password, confirm_password } = passwordForm;
+    if (!current_password || !new_password || !confirm_password) {
+      alert('Please fill all password fields.');
+      return;
+    }
+    if (new_password !== confirm_password) {
+      alert('New password and confirm password do not match.');
+      return;
+    }
+    if (new_password.length < 8) {
+      alert('New password must be at least 8 characters long.');
+      return;
+    }
+
+    try {
+      setPasswordSaving(true);
+      const token = localStorage.getItem('access_token');
+      const res = await fetch(`${API_BASE}/api/students/password`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ current_password, new_password })
+      });
+      const result = await res.json();
+      if (!res.ok || !result.success) {
+        throw new Error(result.error || 'Failed to update password');
+      }
+      alert('Password updated successfully!');
+      setIsChangingPassword(false);
+      setPasswordForm({ current_password: '', new_password: '', confirm_password: '' });
+    } catch (err) {
+      alert(err.message || 'Failed to update password');
+    } finally {
+      setPasswordSaving(false);
     }
   };
 
@@ -194,10 +240,30 @@ export default function StudentProfile() {
                 <button onClick={() => setIsChangingPassword(false)} className="text-slate-300"><X size={20} /></button>
               </div>
               <div className="space-y-4">
-                <PasswordInput label="Current Password" placeholder="••••••••" />
-                <PasswordInput label="New Password" placeholder="••••••••" />
-                <button onClick={() => setIsChangingPassword(false)} className="w-full bg-[#0047AB] text-white py-4 rounded-2xl font-bold text-sm hover:bg-blue-800 transition-all flex items-center justify-center gap-2 mt-2">
-                  <Save size={18} /> Save New Password
+                <PasswordInput
+                  label="Current Password"
+                  placeholder="••••••••"
+                  value={passwordForm.current_password}
+                  onChange={(v) => setPasswordForm(prev => ({ ...prev, current_password: v }))}
+                />
+                <PasswordInput
+                  label="New Password"
+                  placeholder="••••••••"
+                  value={passwordForm.new_password}
+                  onChange={(v) => setPasswordForm(prev => ({ ...prev, new_password: v }))}
+                />
+                <PasswordInput
+                  label="Confirm New Password"
+                  placeholder="••••••••"
+                  value={passwordForm.confirm_password}
+                  onChange={(v) => setPasswordForm(prev => ({ ...prev, confirm_password: v }))}
+                />
+                <button
+                  disabled={passwordSaving}
+                  onClick={handleUpdatePassword}
+                  className="w-full bg-[#0047AB] text-white py-4 rounded-2xl font-bold text-sm hover:bg-blue-800 transition-all flex items-center justify-center gap-2 mt-2 disabled:opacity-70"
+                >
+                  {passwordSaving ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />} Save New Password
                 </button>
               </div>
             </div>
@@ -226,9 +292,15 @@ const ProfileInput = ({ label, value, onChange, type = "text" }) => (
   </div>
 );
 
-const PasswordInput = ({ label, placeholder }) => (
+const PasswordInput = ({ label, placeholder, value, onChange }) => (
   <div className="space-y-1.5">
     <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{label}</label>
-    <input type="password" placeholder={placeholder} className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-sm outline-none focus:border-[#0047AB]" />
+    <input
+      type="password"
+      placeholder={placeholder}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="w-full px-4 py-3 bg-slate-50 border border-slate-100 rounded-xl text-sm outline-none focus:border-[#0047AB]"
+    />
   </div>
 );

@@ -50,8 +50,8 @@ export const RequestsTable = ({ requests, onReview, loading }) => {
                                     <p className="text-xs text-gray-400">{req.student_profiles?.reg_no}</p>
                                 </td>
                                 <td className="px-6 py-4">
-                                    <h4 className="font-bold text-gray-800 text-sm">{req.internships?.company_name}</h4>
-                                    <p className="text-xs text-gray-400">{req.internships?.role_title}</p>
+                                    <h4 className="font-bold text-gray-800 text-sm">{req.internships?.company_name || 'Not linked'}</h4>
+                                    <p className="text-xs text-gray-400">{req.internships?.role_title || '-'}</p>
                                 </td>
                                 <td className="px-6 py-4">
                                     <span className="font-semibold text-sm text-[#0e4ea7]">{req.request_types?.name}</span>

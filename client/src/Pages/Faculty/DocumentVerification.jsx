@@ -214,9 +214,13 @@ const DocumentVerification = () => {
             />
             <select value={internshipTypeFilter} onChange={(e) => setInternshipTypeFilter(e.target.value)} className="px-3 py-2 rounded-xl border border-gray-200 text-sm outline-none focus:border-[#0e4ea7]">
               <option value="ALL">Internship Type</option>
-              <option value="CDC">Product Based (CDC)</option>
-              <option value="Off Campus">Service / Off Campus</option>
-              <option value="Research">Research / NGO</option>
+              <option value="Research Intern -- intra dept">Research Intern -- intra dept</option>
+              <option value="Research Intern -- off campus">Research Intern -- off campus</option>
+              <option value="CDC Intern">CDC Intern</option>
+              <option value="Off campus">Off campus</option>
+              <option value="CDC">CDC (Legacy)</option>
+              <option value="Off Campus">Off Campus (Legacy)</option>
+              <option value="Research">Research (Legacy)</option>
             </select>
             <input
               value={techStackFilter}

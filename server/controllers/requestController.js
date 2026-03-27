@@ -8,6 +8,78 @@ const escapeHtml = (value = '') =>
         .replace(/"/g, '&quot;')
         .replace(/'/g, '&#39;');
 
+const escapePdfText = (value = '') =>
+    String(value)
+        .replace(/\\/g, '\\\\')
+        .replace(/\(/g, '\\(')
+        .replace(/\)/g, '\\)');
+
+const splitLine = (text, maxLen = 95) => {
+    const source = String(text || '');
+    if (source.length <= maxLen) return [source];
+    const words = source.split(' ');
+    const lines = [];
+    let current = '';
+    words.forEach((word) => {
+        const candidate = current ? `${current} ${word}` : word;
+        if (candidate.length > maxLen) {
+            if (current) lines.push(current);
+            current = word;
+        } else {
+            current = candidate;
+        }
+    });
+    if (current) lines.push(current);
+    return lines.length ? lines : [''];
+};
+
+const buildSimplePdf = (lines = []) => {
+    const pageLines = [];
+    lines.forEach((line) => pageLines.push(...splitLine(line)));
+
+    let y = 790;
+    let stream = 'BT\n/F1 11 Tf\n';
+    pageLines.forEach((line) => {
+        if (y < 55) return;
+        stream += `1 0 0 1 50 ${y} Tm (${escapePdfText(line)}) Tj\n`;
+        y -= 16;
+    });
+    stream += 'ET';
+
+    const objects = [
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+        '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        `<< /Length ${Buffer.byteLength(stream, 'utf8')} >>\nstream\n${stream}\nendstream`
+    ];
+
+    let pdf = '%PDF-1.4\n';
+    const offsets = [0];
+    objects.forEach((obj, index) => {
+        offsets.push(Buffer.byteLength(pdf, 'utf8'));
+        pdf += `${index + 1} 0 obj\n${obj}\nendobj\n`;
+    });
+
+    const xrefOffset = Buffer.byteLength(pdf, 'utf8');
+    pdf += `xref\n0 ${objects.length + 1}\n`;
+    pdf += '0000000000 65535 f \n';
+    for (let i = 1; i < offsets.length; i += 1) {
+        pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+    }
+    pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+    return Buffer.from(pdf, 'utf8');
+};
+
+const calculateInclusiveDays = (startDate, endDate) => {
+    if (!startDate || !endDate) return null;
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) return null;
+    const diff = end.getTime() - start.getTime();
+    return Math.floor(diff / (1000 * 60 * 60 * 24)) + 1;
+};
+
 // @desc    Create a new document request
 // @route   POST /api/requests
 // @access  Private (Student Only)
@@ -16,27 +88,57 @@ exports.createRequest = async (req, res) => {
         const { internship_id, request_type_id, payload_json, student_note } = req.body;
         const userId = req.user.id; // From auth middleware
 
-        if (!internship_id || !request_type_id || !payload_json) {
-            return res.status(400).json({ success: false, error: 'Internship ID, Request Type, and Payload are required' });
+        if (!request_type_id || typeof payload_json !== 'object' || Array.isArray(payload_json) || payload_json === null) {
+            return res.status(400).json({ success: false, error: 'Request Type and valid payload_json object are required' });
         }
 
-        // 1. Verify internship belongs to student
-        const { data: internship, error: intError } = await supabase
-            .from('internships')
-            .select('id')
-            .eq('id', internship_id)
-            .eq('student_user_id', userId)
+        // 1. Get request type first (needed for OD/Bonafide rules)
+        const { data: requestType, error: typeError } = await supabase
+            .from('request_types')
+            .select('id, code, name')
+            .eq('id', request_type_id)
             .single();
 
-        if (intError || !internship) {
-            return res.status(403).json({ success: false, error: 'Unauthorized to create request for this internship' });
+        if (typeError || !requestType) {
+            return res.status(400).json({ success: false, error: 'Invalid request type selected' });
+        }
+
+        let internship = null;
+        if (internship_id) {
+            const { data: internshipData, error: intError } = await supabase
+                .from('internships')
+                .select('id, expected_start_date, expected_end_date')
+                .eq('id', internship_id)
+                .eq('student_user_id', userId)
+                .single();
+
+            if (intError || !internshipData) {
+                return res.status(403).json({ success: false, error: 'Unauthorized to create request for this internship' });
+            }
+            internship = internshipData;
+        }
+
+        // OD is still internship-bound; no_of_days comes from internship dates.
+        if (requestType.code === 'OD' && !internship) {
+            return res.status(400).json({ success: false, error: 'Internship is required for OD requests' });
+        }
+
+        const normalizedPayload = { ...payload_json };
+        if (requestType.code === 'OD') {
+            const noOfDays = calculateInclusiveDays(internship.expected_start_date, internship.expected_end_date);
+            if (!noOfDays) {
+                return res.status(400).json({ success: false, error: 'Unable to calculate OD days from internship dates' });
+            }
+            normalizedPayload.no_of_days = noOfDays;
+            delete normalizedPayload.reason;
+            delete normalizedPayload.purpose;
         }
 
         // 2. Insert main request
         const { data: newRequest, error: reqError } = await supabase
             .from('document_requests')
             .insert([{
-                internship_id,
+                internship_id: internship ? internship.id : null,
                 student_user_id: userId,
                 request_type_id,
                 status: 'PENDING',
@@ -54,7 +156,7 @@ exports.createRequest = async (req, res) => {
             .from('request_submissions')
             .insert([{
                 request_id: newRequest.id,
-                payload_json: payload_json,
+                payload_json: normalizedPayload,
                 is_latest: true
             }]);
 
@@ -276,78 +378,52 @@ exports.downloadApprovedRequestDocument = async (req, res) => {
             request.request_submissions?.find((s) => s.is_latest) ||
             request.request_submissions?.sort((a, b) => new Date(b.submitted_at) - new Date(a.submitted_at))[0];
 
-        const payloadRows = Object.entries(latestSubmission?.payload_json || {})
-            .map(([k, v]) => `<tr><td>${escapeHtml(k.replace(/_/g, ' '))}</td><td>${escapeHtml(v)}</td></tr>`)
-            .join('');
-
         const issueDate = new Date().toLocaleDateString('en-GB', {
             day: '2-digit',
             month: 'short',
             year: 'numeric'
         });
 
-        const html = `<!doctype html>
-<html>
-<head>
-  <meta charset="utf-8" />
-  <title>Approved Request Document</title>
-  <style>
-    body { font-family: Arial, sans-serif; margin: 32px; color: #0f172a; }
-    .card { border: 1px solid #cbd5e1; border-radius: 12px; padding: 24px; }
-    h1 { margin: 0 0 8px; font-size: 22px; }
-    .muted { color: #475569; font-size: 12px; margin-bottom: 16px; }
-    .grid { display: grid; grid-template-columns: 170px 1fr; row-gap: 8px; column-gap: 12px; margin: 16px 0 20px; }
-    .k { font-weight: 700; color: #334155; }
-    table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-    th, td { border: 1px solid #cbd5e1; text-align: left; padding: 8px; font-size: 12px; }
-    th { background: #f8fafc; text-transform: uppercase; letter-spacing: .03em; font-size: 11px; }
-    .sig-wrap { margin-top: 32px; display: flex; justify-content: space-between; align-items: flex-end; }
-    .sig { text-align: right; }
-    .sig-line { border-top: 1px solid #64748b; width: 220px; margin-bottom: 6px; }
-    .stamp { display: inline-block; border: 2px dashed #1e40af; color: #1e40af; border-radius: 50%; width: 86px; height: 86px; text-align: center; line-height: 18px; padding-top: 16px; font-weight: 700; font-size: 11px; }
-  </style>
-</head>
-<body>
-  <div class="card">
-    <h1>${escapeHtml(request.request_types?.name || 'Approved Request')}</h1>
-    <div class="muted">Request ID: ${escapeHtml(request.id)} | Issued: ${escapeHtml(issueDate)}</div>
+        const pdfLines = [
+            `${request.request_types?.name || 'Approved Request'} - e Bonafide`,
+            `Request ID: ${request.id}`,
+            `Issued Date: ${issueDate}`,
+            '',
+            `Student: ${request.student_profiles?.full_name || '-'}`,
+            `Reg No: ${request.student_profiles?.reg_no || '-'}`,
+            `Department: ${request.student_profiles?.dept || '-'}${request.student_profiles?.year ? ` (Year ${request.student_profiles.year})` : ''}`,
+            `Company: ${request.internships?.company_name || '-'}`,
+            `Role: ${request.internships?.role_title || '-'}`,
+            `Mode: ${request.internships?.mode || '-'}`,
+            `Duration: ${request.internships?.expected_start_date || '-'} to ${request.internships?.expected_end_date || '-'}`,
+            '',
+            'Submitted Details:'
+        ];
 
-    <div class="grid">
-      <div class="k">Student</div><div>${escapeHtml(request.student_profiles?.full_name || '')}</div>
-      <div class="k">Reg No</div><div>${escapeHtml(request.student_profiles?.reg_no || '')}</div>
-      <div class="k">Department</div><div>${escapeHtml(request.student_profiles?.dept || '')} ${request.student_profiles?.year ? ` (Year ${escapeHtml(request.student_profiles.year)})` : ''}</div>
-      <div class="k">Company</div><div>${escapeHtml(request.internships?.company_name || '')}</div>
-      <div class="k">Role</div><div>${escapeHtml(request.internships?.role_title || '')}</div>
-      <div class="k">Mode</div><div>${escapeHtml(request.internships?.mode || '')}</div>
-      <div class="k">Duration</div><div>${escapeHtml(request.internships?.expected_start_date || '')} to ${escapeHtml(request.internships?.expected_end_date || '')}</div>
-    </div>
+        Object.entries(latestSubmission?.payload_json || {}).forEach(([key, value]) => {
+            pdfLines.push(`- ${key.replace(/_/g, ' ')}: ${String(value)}`);
+        });
 
-    <h3 style="margin: 18px 0 6px; font-size: 14px;">Submitted Details</h3>
-    <table>
-      <thead><tr><th>Field</th><th>Value</th></tr></thead>
-      <tbody>${payloadRows || '<tr><td colspan="2">No submission details</td></tr>'}</tbody>
-    </table>
+        if (request.incharge_comment) {
+            pdfLines.push('', `In-charge Comment: ${request.incharge_comment}`);
+        }
 
-    ${request.incharge_comment ? `<p style="margin-top: 14px; font-size: 12px;"><strong>In-charge Comment:</strong> ${escapeHtml(request.incharge_comment)}</p>` : ''}
+        pdfLines.push(
+            '',
+            '----------------------------------------',
+            'Authorized Signature (Dummy)',
+            'Digitally Approved by Internship In-charge'
+        );
 
-    <div class="sig-wrap">
-      <div class="stamp">INCHARGE<br/>APPROVED</div>
-      <div class="sig">
-        <div class="sig-line"></div>
-        <div style="font-size: 12px; font-weight: 700;">Authorized Signature (Dummy)</div>
-      </div>
-    </div>
-  </div>
-</body>
-</html>`;
+        const pdfBuffer = buildSimplePdf(pdfLines);
 
         const code = (request.request_types?.code || 'REQUEST').toLowerCase();
-        const fileName = `${code}_${request.id.slice(0, 8)}.html`;
+        const fileName = `${code}_${request.id.slice(0, 8)}.pdf`;
 
-        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.setHeader('Content-Type', 'application/pdf');
         res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
         res.setHeader('Cache-Control', 'no-store');
-        return res.status(200).send(html);
+        return res.status(200).send(pdfBuffer);
     } catch (err) {
         console.error('Download Approved Request Document Error:', err);
         return res.status(500).json({ success: false, error: 'Server Error' });

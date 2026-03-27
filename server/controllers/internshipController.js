@@ -2,6 +2,18 @@ const supabase = require('../config/db');
 
 const ALLOWED_MODES = ['ONSITE', 'REMOTE', 'HYBRID'];
 const ALLOWED_ACTIVITY_STATUS = ['Ongoing', 'Completed'];
+const ALLOWED_INTERNSHIP_TYPES = [
+    'Research Intern -- intra dept',
+    'Research Intern -- off campus',
+    'CDC Intern',
+    'Off campus',
+    // Backward compatibility with existing data/frontends
+    'CDC',
+    'Research',
+    'Off Campus',
+    'Product Based',
+    'Service Based'
+];
 
 const normalizeOfferLetterReceived = (value) => {
     if (value === null || value === undefined || value === '') return null;
@@ -22,7 +34,8 @@ const isValidSupportingDocuments = (docs) => {
         typeof doc.name === 'string' &&
         doc.name.trim() &&
         typeof doc.url === 'string' &&
-        doc.url.trim()
+        doc.url.trim() &&
+        /\.(pdf|doc|docx)(\?.*)?$/i.test(doc.url)
     );
 };
 
@@ -98,10 +111,14 @@ exports.createInternship = async (req, res) => {
             return res.status(400).json({ success: false, error: `Invalid mode. Allowed values: ${ALLOWED_MODES.join(', ')}` });
         }
 
+        if (!ALLOWED_INTERNSHIP_TYPES.includes(internship_type)) {
+            return res.status(400).json({ success: false, error: 'Invalid internship_type provided' });
+        }
+
         if (!isValidSupportingDocuments(supporting_documents)) {
             return res.status(400).json({
                 success: false,
-                error: 'supporting_documents is required and must contain at least one { name, url } object'
+                error: 'supporting_documents is required and must contain at least one { name, url } object with PDF/Word URL'
             });
         }
 
@@ -172,6 +189,130 @@ exports.createInternship = async (req, res) => {
     }
 };
 
+// @desc    Update internship details for the logged-in student (only before verification)
+// @route   PATCH /api/internships/:id
+// @access  Private (Student Only)
+exports.updateInternship = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const userId = req.user.id;
+
+        const { data: existing, error: existingError } = await supabase
+            .from('internships')
+            .select('id, verification_status')
+            .eq('id', id)
+            .eq('student_user_id', userId)
+            .single();
+
+        if (existingError || !existing) {
+            return res.status(404).json({ success: false, error: 'Internship not found or unauthorized' });
+        }
+
+        if (existing.verification_status === 'VERIFIED') {
+            return res.status(400).json({ success: false, error: 'Verified internships cannot be edited from student side' });
+        }
+
+        const {
+            company_name,
+            company_linkedin,
+            role_title,
+            expected_start_date,
+            expected_end_date,
+            stipend,
+            location,
+            mode,
+            supporting_documents,
+            internship_type,
+            map_for_credits,
+            offer_letter_received,
+            reporting_authority_name,
+            reporting_authority_designation,
+            reporting_authority_email,
+            reporting_authority_phone,
+            reporting_xx1,
+            reporting_xx2,
+            reporting_xx3,
+            reporting_xx4
+        } = req.body;
+
+        const updatePayload = { updated_at: new Date() };
+
+        if (company_name !== undefined) updatePayload.company_name = company_name;
+        if (company_linkedin !== undefined) updatePayload.company_linkedin = company_linkedin;
+        if (role_title !== undefined) updatePayload.role_title = role_title;
+        if (expected_start_date !== undefined) updatePayload.expected_start_date = expected_start_date;
+        if (expected_end_date !== undefined) updatePayload.expected_end_date = expected_end_date;
+        if (stipend !== undefined) updatePayload.stipend = stipend;
+        if (location !== undefined) updatePayload.location = location;
+
+        if (mode !== undefined) {
+            if (!ALLOWED_MODES.includes(mode)) {
+                return res.status(400).json({ success: false, error: `Invalid mode. Allowed values: ${ALLOWED_MODES.join(', ')}` });
+            }
+            updatePayload.mode = mode;
+        }
+
+        if (internship_type !== undefined) {
+            if (!ALLOWED_INTERNSHIP_TYPES.includes(internship_type)) {
+                return res.status(400).json({ success: false, error: 'Invalid internship_type provided' });
+            }
+            updatePayload.internship_type = internship_type;
+        }
+
+        if (map_for_credits !== undefined) {
+            updatePayload.map_for_credits = Boolean(map_for_credits);
+        }
+
+        if (supporting_documents !== undefined) {
+            if (!Array.isArray(supporting_documents) || !isValidSupportingDocuments(supporting_documents)) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'supporting_documents must be an array of { name, url } with PDF/Word URLs'
+                });
+            }
+            updatePayload.supporting_documents = supporting_documents;
+        }
+
+        if (offer_letter_received !== undefined) {
+            const normalizedOfferLetterReceived = normalizeOfferLetterReceived(offer_letter_received);
+            if (normalizedOfferLetterReceived === undefined) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'offer_letter_received must be Yes/No, true/false, or omitted'
+                });
+            }
+            updatePayload.offer_letter_received = normalizedOfferLetterReceived;
+        }
+
+        const resolvedReportingAuthorityName = reporting_authority_name ?? reporting_xx1;
+        const resolvedReportingAuthorityDesignation = reporting_authority_designation ?? reporting_xx2;
+        const resolvedReportingAuthorityEmail = reporting_authority_email ?? reporting_xx3;
+        const resolvedReportingAuthorityPhone = reporting_authority_phone ?? reporting_xx4;
+
+        if (resolvedReportingAuthorityName !== undefined) updatePayload.reporting_authority_name = resolvedReportingAuthorityName;
+        if (resolvedReportingAuthorityDesignation !== undefined) updatePayload.reporting_authority_designation = resolvedReportingAuthorityDesignation;
+        if (resolvedReportingAuthorityEmail !== undefined) updatePayload.reporting_authority_email = resolvedReportingAuthorityEmail;
+        if (resolvedReportingAuthorityPhone !== undefined) updatePayload.reporting_authority_phone = resolvedReportingAuthorityPhone;
+
+        const { data, error } = await supabase
+            .from('internships')
+            .update(updatePayload)
+            .eq('id', id)
+            .eq('student_user_id', userId)
+            .select()
+            .single();
+
+        if (error) {
+            return res.status(400).json({ success: false, error: error.message });
+        }
+
+        res.status(200).json({ success: true, data });
+    } catch (error) {
+        console.error('Update Internship Error:', error);
+        res.status(500).json({ success: false, error: 'Server Error' });
+    }
+};
+
 // @desc    Update internship supporting documents for the logged-in student
 // @route   PATCH /api/internships/:id/documents
 // @access  Private (Student Only)
@@ -181,6 +322,21 @@ exports.updateInternshipDocuments = async (req, res) => {
         const userId = req.user.id;
         const { supporting_documents } = req.body;
 
+        const { data: existing, error: existingError } = await supabase
+            .from('internships')
+            .select('id, verification_status')
+            .eq('id', id)
+            .eq('student_user_id', userId)
+            .single();
+
+        if (existingError || !existing) {
+            return res.status(404).json({ success: false, error: 'Internship not found or unauthorized' });
+        }
+
+        if (existing.verification_status === 'VERIFIED') {
+            return res.status(400).json({ success: false, error: 'Verified internships cannot be edited from student side' });
+        }
+
         if (!Array.isArray(supporting_documents)) {
             return res.status(400).json({ success: false, error: 'supporting_documents must be an array' });
         }
@@ -188,7 +344,7 @@ exports.updateInternshipDocuments = async (req, res) => {
         if (supporting_documents.length > 0 && !isValidSupportingDocuments(supporting_documents)) {
             return res.status(400).json({
                 success: false,
-                error: 'Each supporting document must be an object with non-empty name and url'
+                error: 'Each supporting document must be an object with non-empty name and a PDF/Word URL'
             });
         }
 

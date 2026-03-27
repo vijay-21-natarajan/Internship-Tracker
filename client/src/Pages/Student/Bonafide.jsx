@@ -220,6 +220,9 @@ export default function Bonafide() {
 
   const API_BASE = import.meta.env.VITE_API_BASE_URL;
   const token = localStorage.getItem('access_token');
+  const selectedTypeObj = requestTypes.find(t => t.id === selectedTypeId);
+  const selectedInternshipObj = myInternships.find(i => i.id === selectedInternshipId);
+  const internshipRequired = selectedTypeObj?.code === 'OD';
 
   // --- 1. Fetch Initial Data ---
   useEffect(() => {
@@ -247,14 +250,42 @@ export default function Bonafide() {
   // --- 2. Handle POST (New) / PUT (Resubmit) ---
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!selectedTypeId) {
+      alert('Please select a request type.');
+      return;
+    }
+
+    const normalizedPayload = { ...payloadJson };
+    if (internshipRequired) {
+      if (!selectedInternshipId || !selectedInternshipObj) {
+        alert('Please select an internship for OD request.');
+        return;
+      }
+      const start = new Date(selectedInternshipObj.expected_start_date);
+      const end = new Date(selectedInternshipObj.expected_end_date);
+      if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+        alert('Selected internship has invalid dates. Please update internship details first.');
+        return;
+      }
+      const days = Math.floor((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+      normalizedPayload.no_of_days = days;
+      delete normalizedPayload.reason;
+      delete normalizedPayload.purpose;
+    }
+
     const url = isResubmitMode
       ? `${API_BASE}/api/requests/${selectedRequestId}/resubmit`
       : `${API_BASE}/api/requests`;
 
     const method = isResubmitMode ? 'PUT' : 'POST';
     const body = isResubmitMode
-      ? { payload_json: payloadJson, student_note: studentNote }
-      : { internship_id: selectedInternshipId, request_type_id: selectedTypeId, payload_json: payloadJson, student_note: studentNote };
+      ? { payload_json: normalizedPayload, student_note: studentNote }
+      : {
+          internship_id: internshipRequired ? selectedInternshipId : null,
+          request_type_id: selectedTypeId,
+          payload_json: normalizedPayload,
+          student_note: studentNote
+        };
 
     try {
       const res = await fetch(url, {
@@ -273,7 +304,7 @@ export default function Bonafide() {
           setRequests([{
             ...result.data,
             request_types: requestTypes.find(t => t.id === selectedTypeId),
-            internships: myInternships.find(i => i.id === selectedInternshipId)
+            internships: internshipRequired ? myInternships.find(i => i.id === selectedInternshipId) : null
           }, ...requests]);
         }
         closeModal();
@@ -307,9 +338,8 @@ export default function Bonafide() {
     setPayloadJson({});
     setStudentNote('');
     setSelectedTypeId('');
+    setSelectedInternshipId('');
   };
-
-  const selectedTypeObj = requestTypes.find(t => t.id === selectedTypeId);
 
   const handleDownload = async (requestId) => {
     try {
@@ -330,7 +360,7 @@ export default function Bonafide() {
       const blob = await res.blob();
       const disposition = res.headers.get('Content-Disposition') || '';
       const filenameMatch = disposition.match(/filename="([^"]+)"/);
-      const filename = filenameMatch?.[1] || `approved_request_${requestId.slice(0, 8)}.html`;
+      const filename = filenameMatch?.[1] || `approved_request_${requestId.slice(0, 8)}.pdf`;
 
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -369,7 +399,9 @@ export default function Bonafide() {
                   </div>
                   <div>
                     <h3 className="font-bold text-slate-800">{req.request_types.name}</h3>
-                    <p className="text-xs text-slate-400 font-medium uppercase tracking-wider">{req.internships.company_name} • {req.internships.role_title}</p>
+                    <p className="text-xs text-slate-400 font-medium uppercase tracking-wider">
+                      {req.internships?.company_name ? `${req.internships.company_name} • ${req.internships?.role_title || '-'}` : 'No internship linked'}
+                    </p>
                   </div>
                 </div>
 
@@ -430,8 +462,19 @@ export default function Bonafide() {
 
               {!isResubmitMode && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <SelectField label="Select Internship" value={selectedInternshipId} onChange={setSelectedInternshipId} options={myInternships.map(i => ({ id: i.id, label: `${i.company_name} - ${i.role_title}` }))} />
                   <SelectField label="Request Type" value={selectedTypeId} onChange={setSelectedTypeId} options={requestTypes.map(t => ({ id: t.id, label: t.name }))} />
+                  {internshipRequired ? (
+                    <SelectField
+                      label="Select Internship"
+                      value={selectedInternshipId}
+                      onChange={setSelectedInternshipId}
+                      options={myInternships.map(i => ({ id: i.id, label: `${i.company_name} - ${i.role_title}` }))}
+                    />
+                  ) : (
+                    <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl text-xs text-slate-500 font-semibold">
+                      Internship link is optional for this request type.
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -449,6 +492,11 @@ export default function Bonafide() {
                     />
                   </div>
                 ))}
+                {selectedTypeObj?.code === 'OD' && selectedInternshipObj && (
+                  <div className="md:col-span-2 p-3 bg-blue-50 border border-blue-100 rounded-xl text-xs text-blue-700 font-semibold">
+                    OD days will be auto-calculated from internship dates: {selectedInternshipObj.expected_start_date} to {selectedInternshipObj.expected_end_date}.
+                  </div>
+                )}
               </div>
 
               <div className="space-y-1.5">
