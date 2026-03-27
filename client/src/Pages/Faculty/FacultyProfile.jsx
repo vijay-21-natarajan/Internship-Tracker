@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Tag, History, Mail, Briefcase, Edit2, CheckCircle } from 'lucide-react';
+import { Mail, Phone, Edit2, CheckCircle, UserRound } from 'lucide-react';
 import { apiFetch } from '../../lib/api';
 
 const FacultyProfile = () => {
@@ -20,15 +20,14 @@ const FacultyProfile = () => {
         const meRes = await apiFetch('/api/auth/me');
         if (meRes.success) {
           setAuthData(meRes.data);
-
-          if (meRes.data?.user?.profile_setup) {
-            // we could fetch from dashboard to see if profile details exist, but typically 
-            // since we don't have a GET /api/incharge/profile endpoint, we just assume `data.user` has it or we just present an empty view.
-            // As a short cut for this schema, we will just present form data to upsert. 
-          }
+          const userName = meRes.data?.user_metadata?.full_name || '';
+          setFormData((prev) => ({
+            ...prev,
+            full_name: userName || prev.full_name
+          }));
         }
       } catch (err) {
-        console.error("Profile fetch error:", err);
+        console.error('Profile fetch error:', err);
       } finally {
         setLoading(false);
       }
@@ -44,23 +43,36 @@ const FacultyProfile = () => {
       });
       if (res.success) {
         setProfile(res.data);
+        setFormData({
+          full_name: res.data.full_name || '',
+          designation: res.data.designation || '',
+          phone: res.data.phone || ''
+        });
         setIsEditing(false);
       }
     } catch (err) {
-      alert("Failed to update profile: " + err.message);
+      alert(`Failed to update profile: ${err.message}`);
     }
   };
 
   if (loading) {
-    return <div className="p-10 text-center flex flex-col items-center gap-2">
-      <div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
-      <p className="text-sm text-gray-400">Loading profile...</p>
-    </div>;
+    return (
+      <div className="p-10 text-center flex flex-col items-center gap-2">
+        <div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
+        <p className="text-sm text-gray-400">Loading profile...</p>
+      </div>
+    );
   }
 
-  const displayName = profile?.full_name || 'Incharge Faculty';
-  const displayDesignation = profile?.designation || 'Academic Staff';
-  const initials = displayName.split(' ').map(n => n.charAt(0)).join('').substring(0, 2);
+  const displayName = profile?.full_name || formData.full_name || 'Faculty In-charge';
+  const displayDesignation = profile?.designation || formData.designation || 'Academic Staff';
+  const displayPhone = profile?.phone || formData.phone || 'Not added';
+  const initials = displayName
+    .split(' ')
+    .map((n) => n.charAt(0))
+    .join('')
+    .substring(0, 2)
+    .toUpperCase();
 
   return (
     <div className="max-w-4xl mx-auto space-y-8 p-6 font-sans">
@@ -76,14 +88,18 @@ const FacultyProfile = () => {
 
             <div className="flex items-center gap-6">
               <div className="w-24 h-24 rounded-2xl bg-gradient-to-br from-[#0e4ea7] to-blue-400 flex items-center justify-center text-white text-3xl font-bold uppercase">
-                {initials}
+                {initials || <UserRound size={28} />}
               </div>
               <div>
                 <h2 className="text-2xl font-bold text-gray-800">{displayName}</h2>
                 <p className="text-gray-500 font-medium">{displayDesignation}</p>
-                <div className="flex gap-4 mt-3">
-                  <span className="flex items-center gap-1 text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded"><Mail size={14} /> {authData?.email}</span>
-                  {profile?.phone && <span className="flex items-center gap-1 text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded"><Briefcase size={14} /> {profile.phone}</span>}
+                <div className="flex flex-wrap gap-3 mt-3">
+                  <span className="flex items-center gap-1 text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded">
+                    <Mail size={14} /> {authData?.email || 'No email available'}
+                  </span>
+                  <span className="flex items-center gap-1 text-xs text-gray-400 bg-gray-50 px-2 py-1 rounded">
+                    <Phone size={14} /> {displayPhone}
+                  </span>
                 </div>
               </div>
             </div>
@@ -91,13 +107,13 @@ const FacultyProfile = () => {
         ) : (
           <div className="space-y-4">
             <h3 className="font-bold text-lg text-slate-800 border-b pb-2 mb-4">Update Profile Details</h3>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-2">Full Name</label>
                 <input
                   className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:border-[#0e4ea7] outline-none"
                   value={formData.full_name}
-                  onChange={e => setFormData({ ...formData, full_name: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, full_name: e.target.value })}
                   placeholder="e.g. Dr. Alan Turing"
                 />
               </div>
@@ -106,8 +122,8 @@ const FacultyProfile = () => {
                 <input
                   className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:border-[#0e4ea7] outline-none"
                   value={formData.designation}
-                  onChange={e => setFormData({ ...formData, designation: e.target.value })}
-                  placeholder="e.g. Senior Professor"
+                  onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
+                  placeholder="e.g. Professor"
                 />
               </div>
               <div>
@@ -115,7 +131,7 @@ const FacultyProfile = () => {
                 <input
                   className="w-full p-3 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:border-[#0e4ea7] outline-none"
                   value={formData.phone}
-                  onChange={e => setFormData({ ...formData, phone: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                   placeholder="+91..."
                 />
               </div>
@@ -128,29 +144,6 @@ const FacultyProfile = () => {
             </div>
           </div>
         )}
-      </div>
-
-      <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm opacity-60">
-        <h4 className="font-bold text-gray-800 mb-4 flex items-center gap-2"><Tag size={18} className="text-[#0e4ea7]" /> Expertise Tags</h4>
-        <div className="flex flex-wrap gap-2">
-          {['NLP', 'Computer Vision', 'Embedded Systems', 'React', 'Cloud Architecture'].map(tag => (
-            <span key={tag} className="px-4 py-2 bg-gray-100 text-gray-700 rounded-full text-sm font-medium hover:bg-[#0e4ea7] hover:text-white transition-colors cursor-pointer">{tag}</span>
-          ))}
-          <button className="px-4 py-2 border-2 border-dashed border-gray-200 text-gray-400 rounded-full text-sm hover:border-[#0e4ea7] hover:text-[#0e4ea7]">+ Add Tag</button>
-        </div>
-        <p className="text-xs text-gray-400 mt-4 italic">Note: These tags help students find you for research mentorship. (Static UI Preview)</p>
-      </div>
-
-      <div className="bg-white p-6 rounded-xl border border-gray-200 shadow-sm opacity-60">
-        <h4 className="font-bold text-gray-800 mb-4 flex items-center gap-2"><History size={18} className="text-[#0e4ea7]" /> Mentorship Archive</h4>
-        <div className="space-y-4">
-          {[1, 2].map(i => (
-            <div key={i} className="flex justify-between items-center py-3 border-b border-gray-50 last:border-0">
-              <span className="text-gray-700">Batch of 202{i + 3} Students</span>
-              <span className="text-sm font-bold text-[#0e4ea7]">48 Students Mentored</span>
-            </div>
-          ))}
-        </div>
       </div>
     </div>
   );

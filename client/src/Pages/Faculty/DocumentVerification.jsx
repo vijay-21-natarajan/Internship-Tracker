@@ -5,6 +5,7 @@ import { InternshipSlideOver } from './components/InternshipSlideOver';
 import { apiFetch } from '../../lib/api';
 
 const DocumentVerification = () => {
+  const location = useLocation();
   const [internships, setInternships] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedInternship, setSelectedInternship] = useState(null);
@@ -13,10 +14,8 @@ const DocumentVerification = () => {
   const [activityFilter, setActivityFilter] = useState('ALL');
   const [creditFilter, setCreditFilter] = useState('ALL');
   const [yearFilter, setYearFilter] = useState('ALL');
-  const [deptFilter, setDeptFilter] = useState('ALL');
   const [sectionFilter, setSectionFilter] = useState('ALL');
-  const [regNoStart, setRegNoStart] = useState('');
-  const [regNoEnd, setRegNoEnd] = useState('');
+  const [regNo, setRegNo] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [internshipTypeFilter, setInternshipTypeFilter] = useState('ALL');
   const [techStackFilter, setTechStackFilter] = useState('');
@@ -24,7 +23,12 @@ const DocumentVerification = () => {
   const [stipendMax, setStipendMax] = useState('');
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [modeFilter, setModeFilter] = useState('ALL');
-  const location = useLocation();
+  const [autoOpenInternshipId, setAutoOpenInternshipId] = useState(location.state?.internshipId || null);
+  const currentYear = new Date().getFullYear();
+  const yearOptions = [1, 2, 3, 4, 5].map((year) => ({
+    value: String(year),
+    label: `Batch ${currentYear + (4 - year)} (Year ${year})`
+  }));
 
   const fetchInternships = async () => {
     try {
@@ -35,10 +39,8 @@ const DocumentVerification = () => {
       if (activityFilter !== 'ALL') params.set('activity_status', activityFilter);
       if (creditFilter !== 'ALL') params.set('map_for_credits', creditFilter);
       if (yearFilter !== 'ALL') params.set('year', yearFilter);
-      if (deptFilter !== 'ALL') params.set('dept', deptFilter);
       if (sectionFilter !== 'ALL') params.set('section', sectionFilter);
-      if (regNoStart.trim()) params.set('reg_no_start', regNoStart.trim());
-      if (regNoEnd.trim()) params.set('reg_no_end', regNoEnd.trim());
+      if (regNo.trim()) params.set('reg_no', regNo.trim());
       if (companyName.trim()) params.set('company_name', companyName.trim());
       if (internshipTypeFilter !== 'ALL') params.set('internship_type', internshipTypeFilter);
       if (techStackFilter.trim()) params.set('tech_stack', techStackFilter.trim());
@@ -50,6 +52,14 @@ const DocumentVerification = () => {
       const res = await apiFetch(`/api/incharge/internships${query ? `?${query}` : ''}`);
       if (res.success) {
         setInternships(res.data);
+        if (autoOpenInternshipId) {
+          const matched = (res.data || []).find((item) => item.id === autoOpenInternshipId);
+          if (matched) {
+            setSelectedInternship(matched);
+            setAutoOpenInternshipId(null);
+            window.history.replaceState({}, document.title);
+          }
+        }
       }
     } catch (err) {
       console.error("Dashboard list error:", err);
@@ -59,30 +69,28 @@ const DocumentVerification = () => {
   };
 
   useEffect(() => {
-    // If navigated from FacultyHome with a specific request ID (or in this case, internship ID, if updated)
     if (location.state?.internshipId) {
-      // Note: To automatically open, we need to map id to the actual object if available, 
-      // but for now we just fetch.
-      window.history.replaceState({}, document.title); // clear state so it doesn't reopen on refresh
+      setAutoOpenInternshipId(location.state.internshipId);
     }
+  }, [location.state]);
+
+  useEffect(() => {
     fetchInternships();
   }, [
-    location.state,
     search,
     verificationFilter,
     activityFilter,
     creditFilter,
     yearFilter,
-    deptFilter,
     sectionFilter,
-    regNoStart,
-    regNoEnd,
+    regNo,
     companyName,
     internshipTypeFilter,
     techStackFilter,
     stipendMin,
     stipendMax,
-    modeFilter
+    modeFilter,
+    autoOpenInternshipId
   ]);
 
   return (
@@ -97,19 +105,19 @@ const DocumentVerification = () => {
       <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm space-y-3">
         <div className="flex flex-wrap gap-2">
           <button
-            onClick={() => setVerificationFilter('PENDING')}
+            onClick={() => setVerificationFilter((prev) => (prev === 'PENDING' ? 'ALL' : 'PENDING'))}
             className={`px-3 py-1.5 rounded-full text-xs font-bold border ${verificationFilter === 'PENDING' ? 'bg-amber-50 text-amber-700 border-amber-300' : 'bg-white text-gray-500 border-gray-200'}`}
           >
             Pending
           </button>
           <button
-            onClick={() => setVerificationFilter('VERIFIED')}
+            onClick={() => setVerificationFilter((prev) => (prev === 'VERIFIED' ? 'ALL' : 'VERIFIED'))}
             className={`px-3 py-1.5 rounded-full text-xs font-bold border ${verificationFilter === 'VERIFIED' ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'bg-white text-gray-500 border-gray-200'}`}
           >
             Verified
           </button>
           <button
-            onClick={() => setVerificationFilter('REJECTED')}
+            onClick={() => setVerificationFilter((prev) => (prev === 'REJECTED' ? 'ALL' : 'REJECTED'))}
             className={`px-3 py-1.5 rounded-full text-xs font-bold border ${verificationFilter === 'REJECTED' ? 'bg-red-50 text-red-700 border-red-300' : 'bg-white text-gray-500 border-gray-200'}`}
           >
             Rejected
@@ -148,24 +156,16 @@ const DocumentVerification = () => {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Global search: student, reg no, company, role..."
+            placeholder="Search student, company, role, status, or section"
             className="px-3 py-2 rounded-xl border border-gray-200 text-sm outline-none focus:border-[#0e4ea7]"
           />
           <select value={yearFilter} onChange={(e) => setYearFilter(e.target.value)} className="px-3 py-2 rounded-xl border border-gray-200 text-sm outline-none focus:border-[#0e4ea7]">
             <option value="ALL">Batch / Year</option>
-            <option value="1">Year 1</option>
-            <option value="2">Year 2</option>
-            <option value="3">Year 3</option>
-            <option value="4">Year 4</option>
-            <option value="5">Year 5</option>
-          </select>
-          <select value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} className="px-3 py-2 rounded-xl border border-gray-200 text-sm outline-none focus:border-[#0e4ea7]">
-            <option value="ALL">Department / Branch</option>
-            <option value="IT">IT</option>
-            <option value="CSE">CSE</option>
-            <option value="ECE">ECE</option>
-            <option value="EEE">EEE</option>
-            <option value="MECH">MECH</option>
+            {yearOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
           </select>
           <select value={sectionFilter} onChange={(e) => setSectionFilter(e.target.value)} className="px-3 py-2 rounded-xl border border-gray-200 text-sm outline-none focus:border-[#0e4ea7]">
             <option value="ALL">Section</option>
@@ -178,15 +178,10 @@ const DocumentVerification = () => {
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           <input
-            value={regNoStart}
-            onChange={(e) => setRegNoStart(e.target.value)}
-            placeholder="Roll No Start (numeric)"
-            className="px-3 py-2 rounded-xl border border-gray-200 text-sm outline-none focus:border-[#0e4ea7]"
-          />
-          <input
-            value={regNoEnd}
-            onChange={(e) => setRegNoEnd(e.target.value)}
-            placeholder="Roll No End (numeric)"
+            value={regNo}
+            onChange={(e) => setRegNo(e.target.value.replace(/\D/g, ''))}
+            inputMode="numeric"
+            placeholder="Roll Number (numeric, exact/prefix)"
             className="px-3 py-2 rounded-xl border border-gray-200 text-sm outline-none focus:border-[#0e4ea7]"
           />
           <select value={modeFilter} onChange={(e) => setModeFilter(e.target.value)} className="px-3 py-2 rounded-xl border border-gray-200 text-sm outline-none focus:border-[#0e4ea7]">
@@ -195,6 +190,19 @@ const DocumentVerification = () => {
             <option value="REMOTE">Remote</option>
             <option value="HYBRID">Hybrid</option>
           </select>
+          <button
+            type="button"
+            onClick={() => {
+              setSearch('');
+              setYearFilter('ALL');
+              setSectionFilter('ALL');
+              setRegNo('');
+              setModeFilter('ALL');
+            }}
+            className="px-3 py-2 rounded-xl border border-gray-200 text-sm font-bold text-gray-500"
+          >
+            Clear Core Filters
+          </button>
           <button
             type="button"
             onClick={() => setShowAdvanced((s) => !s)}

@@ -53,7 +53,7 @@ const AppContent = () => {
           <header className="h-16 border-b border-gray-200 bg-white flex items-center px-8 sticky top-0 z-10">
             <div className="flex justify-between items-center w-full">
               <h2 className="text-xl font-bold text-gray-800">
-                {isFaculty ? "Internhsip In-Charge" : isStudent ? "Student Portal" : "Management System"}
+                {isFaculty ? "Internship In-Charge" : isStudent ? "Student Portal" : "Management System"}
               </h2>
             </div>
           </header>

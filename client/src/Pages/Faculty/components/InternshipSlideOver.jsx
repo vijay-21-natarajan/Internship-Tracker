@@ -1,16 +1,34 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, CheckCircle2, XCircle, FileText, AlertCircle, Loader2 } from 'lucide-react';
 import { apiFetch } from '../../../lib/api';
 
 export const InternshipSlideOver = ({ internship, onClose, onRefresh }) => {
     const [actionLoading, setActionLoading] = useState(false);
+    const [verificationComment, setVerificationComment] = useState('');
+
+    useEffect(() => {
+        if (internship?.verification_comment) {
+            setVerificationComment(internship.verification_comment);
+        } else {
+            setVerificationComment('');
+        }
+    }, [internship]);
 
     const handleAction = async (status) => {
+        const trimmedComment = verificationComment.trim();
+        if ((status === 'REJECTED' || status === 'PENDING') && !trimmedComment) {
+            alert('Please add a correction note so the student knows what to update.');
+            return;
+        }
+
         try {
             setActionLoading(true);
             const res = await apiFetch(`/api/incharge/internships/${internship.id}/verify`, {
                 method: 'PUT',
-                body: JSON.stringify({ verification_status: status })
+                body: JSON.stringify({
+                    verification_status: status,
+                    verification_comment: trimmedComment || null
+                })
             });
             if (res.success) {
                 onRefresh();
@@ -104,13 +122,26 @@ export const InternshipSlideOver = ({ internship, onClose, onRefresh }) => {
                     {internship.verification_status === 'PENDING' ? (
                         <div className="bg-white p-5 rounded-2xl border-t-4 border-[#0e4ea7] shadow-sm">
                             <h4 className="font-bold text-slate-800 mb-3">Verification Action</h4>
+                            <textarea
+                                value={verificationComment}
+                                onChange={(e) => setVerificationComment(e.target.value)}
+                                rows={3}
+                                placeholder="Add verification note (required for request changes/reject, optional for verify)"
+                                className="w-full text-sm p-3 border rounded-xl mb-4 outline-none focus:border-[#0e4ea7] bg-gray-50"
+                            />
 
-                            <div className="grid grid-cols-2 gap-3 mt-4">
+                            <div className="grid grid-cols-3 gap-3 mt-4">
                                 <button
                                     disabled={actionLoading}
                                     onClick={() => handleAction('VERIFIED')}
                                     className="flex items-center justify-center gap-1 bg-emerald-50 text-emerald-700 py-3 rounded-xl font-bold text-xs hover:bg-emerald-500 hover:text-white transition-all">
                                     {actionLoading ? <Loader2 className="animate-spin" size={16} /> : <CheckCircle2 size={16} />} Verify
+                                </button>
+                                <button
+                                    disabled={actionLoading}
+                                    onClick={() => handleAction('PENDING')}
+                                    className="flex items-center justify-center gap-1 bg-amber-50 text-amber-700 py-3 rounded-xl font-bold text-xs hover:bg-amber-500 hover:text-white transition-all">
+                                    {actionLoading ? <Loader2 className="animate-spin" size={16} /> : <AlertCircle size={16} />} Request Changes
                                 </button>
                                 <button
                                     disabled={actionLoading}
@@ -125,6 +156,9 @@ export const InternshipSlideOver = ({ internship, onClose, onRefresh }) => {
                             <AlertCircle size={20} />
                             <div>
                                 <p className="font-bold text-sm uppercase tracking-wider">This Internship is {internship.verification_status}</p>
+                                {internship.verification_comment && (
+                                    <p className="text-xs mt-1">Faculty note: {internship.verification_comment}</p>
+                                )}
                             </div>
                         </div>
                     )}

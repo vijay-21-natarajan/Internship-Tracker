@@ -10,7 +10,6 @@ const OdRequests = () => {
   const [selectedRequestId, setSelectedRequestId] = useState(null);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
-  const [deptFilter, setDeptFilter] = useState('ALL');
   const location = useLocation();
 
   const fetchRequests = async () => {
@@ -20,7 +19,6 @@ const OdRequests = () => {
       params.set('status', statusFilter);
       params.set('type', 'OD');
       if (search.trim()) params.set('q', search.trim());
-      if (deptFilter !== 'ALL') params.set('dept', deptFilter);
       const res = await apiFetch(`/api/incharge/dashboard?${params.toString()}`);
       if (res.success) {
         setRequests(res.data);
@@ -38,7 +36,7 @@ const OdRequests = () => {
       window.history.replaceState({}, document.title);
     }
     fetchRequests();
-  }, [location.state, search, statusFilter, deptFilter]);
+  }, [location.state, search, statusFilter]);
 
   return (
     <div className="p-6 bg-gray-50 min-h-screen space-y-6">
@@ -49,7 +47,7 @@ const OdRequests = () => {
         </div>
       </div>
 
-      <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm grid grid-cols-1 md:grid-cols-3 gap-3">
+      <div className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm grid grid-cols-1 md:grid-cols-2 gap-3">
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -62,14 +60,6 @@ const OdRequests = () => {
           <option value="ON_HOLD">On Hold</option>
           <option value="APPROVED">Approved</option>
           <option value="REJECTED">Rejected</option>
-        </select>
-        <select value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)} className="px-3 py-2 rounded-xl border border-gray-200 text-sm outline-none focus:border-[#0e4ea7]">
-          <option value="ALL">All Departments</option>
-          <option value="IT">IT</option>
-          <option value="CSE">CSE</option>
-          <option value="ECE">ECE</option>
-          <option value="EEE">EEE</option>
-          <option value="MECH">MECH</option>
         </select>
       </div>
 

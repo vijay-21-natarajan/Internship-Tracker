@@ -56,25 +56,17 @@ test.describe('Student Internships', () => {
     // Pending internships should show edit button
     await expect(page.getByRole('button', { name: /edit internship details/i })).toBeVisible();
 
-    // Add missing completion certificate only if dropdown still offers it.
-    const completionOptionCount = await page
-      .locator('div:has(h5:has-text("Add Missing Document")) select option')
-      .filter({ hasText: 'Completion Certificate' })
-      .count();
-
-    if (completionOptionCount > 0) {
-      const workspaceSection = page.locator('div').filter({ hasText: /add missing document/i }).first();
+    // Deterministic completion-certificate logic:
+    // 1) If card already exists, skip upload
+    // 2) Else upload and wait for card to appear
+    const workspaceModal = page.locator('div.fixed.inset-0').filter({ hasText: /internship workspace/i }).first();
+    const completionDocCard = workspaceModal.getByRole('link', { name: /completion certificate.*view pdf/i }).first();
+    if (!(await completionDocCard.isVisible())) {
+      const workspaceSection = workspaceModal.locator('div').filter({ hasText: /add missing document/i }).first();
       const workspaceSelect = workspaceSection.locator('select').first();
-      await workspaceSelect.selectOption('Completion Certificate');
-
-      const workspaceFileInput = workspaceSection.locator('input[type="file"]').first();
-      await expect(workspaceFileInput).toBeVisible({ timeout: 15_000 });
-      await workspaceFileInput.setInputFiles(E2E.completionFile);
-
-      // After successful upload, this category is removed from dropdown by frontend logic.
-      await expect(
-        page.locator('div:has(h5:has-text("Add Missing Document")) select option').filter({ hasText: 'Completion Certificate' })
-      ).toHaveCount(0, { timeout: 60_000 });
+      await workspaceSelect.selectOption({ label: 'Completion Certificate' });
+      await workspaceSection.locator('input[type="file"]').first().setInputFiles(E2E.completionFile);
+      await expect(completionDocCard).toBeVisible({ timeout: 60_000 });
     }
 
     await logoutUI(page);

@@ -217,10 +217,16 @@ export default function Bonafide() {
   const [studentNote, setStudentNote] = useState('');
   const [inchargeComment, setInchargeComment] = useState('');
   const [downloadingId, setDownloadingId] = useState(null);
+  const [resubmitLoadingId, setResubmitLoadingId] = useState(null);
 
   const API_BASE = import.meta.env.VITE_API_BASE_URL;
   const token = localStorage.getItem('access_token');
-  const selectedTypeObj = requestTypes.find(t => t.id === selectedTypeId);
+  const selectedTypeObj = Array.isArray(requestTypes)
+    ? requestTypes.find(t => t.id === selectedTypeId)
+    : null;
+  const dynamicFields = Array.isArray(selectedTypeObj?.form_schema_json?.fields)
+    ? selectedTypeObj.form_schema_json.fields
+    : [];
   const selectedInternshipObj = myInternships.find(i => i.id === selectedInternshipId);
   const internshipRequired = selectedTypeObj?.code === 'OD';
 
@@ -295,50 +301,68 @@ export default function Bonafide() {
       });
       const result = await res.json();
 
-      if (result.success) {
-        if (isResubmitMode) {
-          setRequests(requests.map(r =>
-            r.id === selectedRequestId ? { ...r, ...result.data } : r
-          ));
-        } else {
-          setRequests([{
-            ...result.data,
-            request_types: requestTypes.find(t => t.id === selectedTypeId),
-            internships: internshipRequired ? myInternships.find(i => i.id === selectedInternshipId) : null
-          }, ...requests]);
-        }
-        closeModal();
+      if (!result.success) {
+        throw new Error(result.error || 'Submission failed');
       }
+
+      if (isResubmitMode) {
+        setRequests(requests.map(r =>
+          r.id === selectedRequestId ? { ...r, ...result.data } : r
+        ));
+      } else {
+        setRequests([{
+          ...result.data,
+          request_types: requestTypes.find(t => t.id === selectedTypeId),
+          internships: internshipRequired ? myInternships.find(i => i.id === selectedInternshipId) : null
+        }, ...requests]);
+      }
+      closeModal();
     } catch (err) {
-      alert("Submission failed");
+      alert(err.message || 'Submission failed');
     }
   };
 
   const openResubmit = async (req) => {
-    setSelectedRequestId(req.id);
-    setIsResubmitMode(true);
-    setInchargeComment(req.incharge_comment);
-
-    // Fetch latest submission to populate fields
-    const res = await fetch(`${API_BASE}/api/requests/${req.id}`, {
-      headers: { 'Authorization': `Bearer ${token}` }
-    });
-    const result = await res.json();
-    if (result.success) {
-      const latestSub = result.data.request_submissions[0];
-      setPayloadJson(latestSub?.payload_json || {});
-      setSelectedTypeId(result.data.request_types.id);
+    try {
+      setResubmitLoadingId(req.id);
+      setSelectedRequestId(req.id);
+      setIsResubmitMode(true);
+      setInchargeComment(req.incharge_comment || '');
+      setSelectedTypeId(req.request_types?.id || '');
+      setStudentNote(req.student_note || '');
+      setPayloadJson({});
+      // Open immediately so click never feels dead; hydrate fields after fetch.
       setIsModalOpen(true);
+
+      const res = await fetch(`${API_BASE}/api/requests/${req.id}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const result = await res.json();
+      if (!result.success) {
+        throw new Error(result.error || 'Failed to load request details for resubmission');
+      }
+
+      const latestSub = result.data?.request_submissions?.[0];
+      setPayloadJson(latestSub?.payload_json || {});
+      setSelectedTypeId(result.data?.request_types?.id || req.request_types?.id || '');
+      setStudentNote(result.data?.student_note || req.student_note || '');
+      setInchargeComment(result.data?.incharge_comment || req.incharge_comment || '');
+    } catch (err) {
+      alert(err.message || 'Could not open resubmit form');
+    } finally {
+      setResubmitLoadingId(null);
     }
   };
 
   const closeModal = () => {
     setIsModalOpen(false);
     setIsResubmitMode(false);
+    setSelectedRequestId(null);
     setPayloadJson({});
     setStudentNote('');
     setSelectedTypeId('');
     setSelectedInternshipId('');
+    setInchargeComment('');
   };
 
   const handleDownload = async (requestId) => {
@@ -398,7 +422,7 @@ export default function Bonafide() {
                     {req.status === 'APPROVED' ? <CheckCircle2 size={24} /> : <Clock size={24} />}
                   </div>
                   <div>
-                    <h3 className="font-bold text-slate-800">{req.request_types.name}</h3>
+                    <h3 className="font-bold text-slate-800">{req.request_types?.name || 'Request'}</h3>
                     <p className="text-xs text-slate-400 font-medium uppercase tracking-wider">
                       {req.internships?.company_name ? `${req.internships.company_name} • ${req.internships?.role_title || '-'}` : 'No internship linked'}
                     </p>
@@ -416,8 +440,12 @@ export default function Bonafide() {
                     </button>
                   )}
                   {req.status === 'ON_HOLD' && (
-                    <button onClick={() => openResubmit(req)} className="flex items-center gap-2 px-4 py-2 bg-amber-500 text-white text-[10px] font-black uppercase rounded-xl">
-                      <RefreshCcw size={14} /> Resubmit
+                    <button
+                      onClick={() => openResubmit(req)}
+                      disabled={resubmitLoadingId === req.id}
+                      className="flex items-center gap-2 px-4 py-2 bg-amber-500 text-white text-[10px] font-black uppercase rounded-xl disabled:opacity-60"
+                    >
+                      {resubmitLoadingId === req.id ? <Loader2 size={14} className="animate-spin" /> : <RefreshCcw size={14} />} Resubmit
                     </button>
                   )}
                   <div className="flex items-center gap-2">
@@ -435,7 +463,7 @@ export default function Bonafide() {
                   <AlertCircle className="text-amber-600 mt-0.5" size={18} />
                   <div>
                     <p className="text-[10px] font-black text-amber-600 uppercase">In-charge Feedback</p>
-                    <p className="text-sm text-amber-800 font-medium">{req.incharge_comment}</p>
+                    <p className="text-sm text-amber-800 font-medium">{req.incharge_comment || 'Please update your previous submission and resubmit.'}</p>
                   </div>
                 </div>
               )}
@@ -462,13 +490,13 @@ export default function Bonafide() {
 
               {!isResubmitMode && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <SelectField label="Request Type" value={selectedTypeId} onChange={setSelectedTypeId} options={requestTypes.map(t => ({ id: t.id, label: t.name }))} />
+                  <SelectField label="Request Type" value={selectedTypeId} onChange={setSelectedTypeId} options={(Array.isArray(requestTypes) ? requestTypes : []).map(t => ({ id: t.id, label: t.name }))} />
                   {internshipRequired ? (
                     <SelectField
                       label="Select Internship"
                       value={selectedInternshipId}
                       onChange={setSelectedInternshipId}
-                      options={myInternships.map(i => ({ id: i.id, label: `${i.company_name} - ${i.role_title}` }))}
+                      options={(Array.isArray(myInternships) ? myInternships : []).map(i => ({ id: i.id, label: `${i.company_name} - ${i.role_title}` }))}
                     />
                   ) : (
                     <div className="p-3 bg-slate-50 border border-slate-100 rounded-xl text-xs text-slate-500 font-semibold">
@@ -480,7 +508,7 @@ export default function Bonafide() {
 
               {/* Dynamic JSON Schema Fields */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border-t border-slate-50 pt-6">
-                {selectedTypeObj?.form_schema_json?.fields?.map(field => (
+                {dynamicFields.map(field => (
                   <div key={field.name} className="space-y-1.5">
                     <label className="text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">{field.label}{field.required && ' *'}</label>
                     <input

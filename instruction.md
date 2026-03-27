@@ -385,8 +385,9 @@ Protected routes need: `Authorization: Bearer <access_token>` header
 | PUT | `/api/requests/:id/resubmit` | Yes | STUDENT | Resubmit ON_HOLD request |
 | POST | `/api/incharge/profile` | Yes | INCHARGE | Upsert incharge profile |
 | GET | `/api/incharge/dashboard` | Yes | INCHARGE | Dashboard + metrics |
+| GET | `/api/incharge/guidelines/download` | Yes | INCHARGE | Download faculty internship guidelines PDF |
 | GET | `/api/incharge/internships` | Yes | INCHARGE | Get all internships for verification |
-| PUT | `/api/incharge/internships/:id/verify` | Yes | INCHARGE | Set internship verification status |
+| PUT | `/api/incharge/internships/:id/verify` | Yes | INCHARGE | Set internship verification status + optional `verification_comment` |
 | PUT | `/api/incharge/requests/:id/status` | Yes | INCHARGE | Approve/Reject/Hold |
 
 ---
@@ -467,3 +468,47 @@ Add a global fetch error interceptor pattern — in every `try/catch`, if error 
 
 For workspace document sync to persist correctly, this endpoint must exist and be deployed:
 - `PATCH /api/internships/:id/documents` (student-owned internship only)
+
+### Additional Faculty-Side Updates (2026-03-27)
+
+1. **Recent Activity → Internship Verification deep-link**
+   - `FacultyHome.jsx` now navigates with `state.internshipId`.
+   - `DocumentVerification.jsx` now auto-opens the internship review slide-over when that state is present.
+
+2. **Faculty guidelines PDF download implemented**
+   - Backend:
+     - Route: `GET /api/incharge/guidelines/download`
+     - Controller: `downloadFacultyGuidelines`
+   - Frontend:
+     - `FacultyHome.jsx` "Download PDF" button now downloads `faculty_internship_guidelines.pdf`.
+
+3. **Verification page filters cleaned and stabilized**
+   - `DocumentVerification.jsx`:
+     - Quick toggles now toggle OFF when clicked again.
+     - Replaced roll number start/end with one numeric roll number search field (`reg_no`).
+     - Removed department dropdown filter.
+     - Batch labels now render as `Batch <year> (Year <n>)` (example: Year 3 -> Batch 2027).
+
+4. **Faculty-to-student correction loop added for internships**
+   - `InternshipSlideOver.jsx` now supports `verification_comment` while verifying/rejecting.
+   - Reject action requires a correction note.
+   - Student page (`MyInternship.jsx`) now surfaces faculty correction notes when status is `REJECTED`.
+
+5. **Insights page upgraded from static mock to live analytics**
+   - `FacultyInsights.jsx` now loads real data from `GET /api/incharge/internships`.
+   - Added on-demand time windows (All / 90d / 30d).
+   - Added CSV export (`Export Insights` button).
+   - Removed old static cycle button and placeholder forecast CTA.
+
+6. **Faculty profile simplified**
+   - `FacultyProfile.jsx` no longer shows static mentorship/expertise sections.
+   - Focuses on editable profile fields connected to backend.
+
+7. **OD and Bonafide pages cleanup**
+   - Removed department filter dropdown from `OdRequests.jsx` and `BonafideRequests.jsx`.
+   - Reduced title redundancy and kept request queues focused on actionable status/search.
+
+### Migration Needed For Faculty Comments
+
+Apply this migration to persist internship verification feedback:
+- `server/supabase/migrations/20260327162000_add_verification_comment_to_internships.sql`

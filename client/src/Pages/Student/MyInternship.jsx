@@ -1355,6 +1355,11 @@ export default function MyInternship() {
                         {item.role_title} · {item.mode}
                         {item.internship_type && <span className="ml-2 text-xs text-slate-400">({item.internship_type})</span>}
                       </p>
+                      {item.verification_status === 'REJECTED' && item.verification_comment && (
+                        <p className="text-xs text-red-600 font-semibold mt-1">
+                          Faculty note: {item.verification_comment}
+                        </p>
+                      )}
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -1452,6 +1457,12 @@ export default function MyInternship() {
               ) : (
                 <div className="w-full p-3 rounded-2xl border border-emerald-100 bg-emerald-50 text-emerald-700 text-xs font-bold">
                   Internship verified by faculty. Editing is locked.
+                </div>
+              )}
+
+              {selectedIntern.verification_status === 'REJECTED' && selectedIntern.verification_comment && (
+                <div className="w-full p-4 rounded-2xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold">
+                  Faculty asked for updates: {selectedIntern.verification_comment}
                 </div>
               )}
 

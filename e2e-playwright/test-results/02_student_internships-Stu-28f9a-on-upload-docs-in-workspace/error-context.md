@@ -1,0 +1,95 @@
+# Page snapshot
+
+```yaml
+- generic [ref=e3]:
+  - complementary [ref=e4]:
+    - generic [ref=e5]:
+      - generic [ref=e6]: NEXUS
+      - button [ref=e7]:
+        - img [ref=e8]
+    - navigation [ref=e10]:
+      - button "Information" [ref=e11]:
+        - img [ref=e12]
+        - generic [ref=e15]: Information
+      - button "My Internships" [ref=e16]:
+        - img [ref=e17]
+        - generic [ref=e20]: My Internships
+      - button "Bonafide Requests" [ref=e22]:
+        - img [ref=e23]
+        - generic [ref=e26]: Bonafide Requests
+      - button "Profile" [ref=e27]:
+        - img [ref=e28]
+        - generic [ref=e32]: Profile
+    - button "Logout" [ref=e34]:
+      - img [ref=e35]
+      - generic [ref=e38]: Logout
+  - generic [ref=e39]:
+    - banner [ref=e40]:
+      - heading "Student Portal" [level=2] [ref=e42]
+    - main [ref=e43]:
+      - generic [ref=e45]:
+        - generic [ref=e46]:
+          - heading "Internship Workspace" [level=2] [ref=e48]
+          - button [ref=e49]:
+            - img [ref=e50]
+        - generic [ref=e53]:
+          - generic [ref=e54]:
+            - heading "Details" [level=4] [ref=e55]
+            - generic [ref=e56]:
+              - paragraph [ref=e57]: Company
+              - paragraph [ref=e58]: E2E Company 1774606869375
+            - generic [ref=e59]:
+              - paragraph [ref=e60]: Role
+              - paragraph [ref=e61]: E2E Role 1774606869375
+            - generic [ref=e62]:
+              - paragraph [ref=e63]: Type
+              - paragraph [ref=e64]: CDC Intern
+            - generic [ref=e65]:
+              - paragraph [ref=e66]: Mode
+              - paragraph [ref=e67]: ONSITE
+            - generic [ref=e68]:
+              - paragraph [ref=e69]: Location
+              - paragraph [ref=e70]: Remote
+            - generic [ref=e71]:
+              - paragraph [ref=e72]: Stipend
+              - paragraph [ref=e73]: Unpaid
+          - generic [ref=e74]:
+            - heading "Duration & Actions" [level=4] [ref=e75]
+            - paragraph [ref=e77]:
+              - text: 2026-03-28
+              - img [ref=e78]
+              - text: 2026-04-08
+            - button "Request Document" [ref=e80]:
+              - img [ref=e81]
+              - text: Request Document
+            - button "Edit Internship Details" [ref=e84]:
+              - img [ref=e85]
+              - text: Edit Internship Details
+            - button "Fill Exit Survey" [ref=e87]:
+              - img [ref=e88]
+              - text: Fill Exit Survey
+          - generic [ref=e90]:
+            - heading "Documents" [level=4] [ref=e91]
+            - generic [ref=e92]:
+              - link "Offer Letter View PDF" [ref=e93] [cursor=pointer]:
+                - /url: https://zhjthfqhwdxxvwzulkgj.supabase.co/storage/v1/object/public/documents/supporting-docs/7ae3bb5c-cbe3-49a1-94af-ea549f24520d/1774606871130_offer_letter.pdf
+                - generic [ref=e94]:
+                  - img [ref=e95]
+                  - text: Offer Letter
+                - generic [ref=e98]:
+                  - img [ref=e99]
+                  - text: View PDF
+              - link "Completion Certificate View PDF" [ref=e102] [cursor=pointer]:
+                - /url: https://zhjthfqhwdxxvwzulkgj.supabase.co/storage/v1/object/public/documents/supporting-docs/7ae3bb5c-cbe3-49a1-94af-ea549f24520d/1774606876058_completion_certificate.pdf
+                - generic [ref=e103]:
+                  - img [ref=e104]
+                  - text: Completion Certificate
+                - generic [ref=e107]:
+                  - img [ref=e108]
+                  - text: View PDF
+            - generic [ref=e111]:
+              - heading "Add Missing Document" [level=5] [ref=e112]
+              - combobox [ref=e113]:
+                - option "Select category…" [selected]
+                - option "Internship Report"
+```

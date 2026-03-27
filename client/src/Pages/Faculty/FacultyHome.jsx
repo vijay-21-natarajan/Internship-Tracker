@@ -1,10 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import {
-  ClipboardCheck, Clock, Users, AlertCircle,
-  ArrowRight, CheckCircle2, XCircle
+  ClipboardCheck, Clock, Users, ArrowRight, CheckCircle2
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { apiFetch } from '../../lib/api';
 
 const FacultyHome = () => {
@@ -12,6 +10,7 @@ const FacultyHome = () => {
   const [loading, setLoading] = useState(true);
   const [dashboardData, setDashboardData] = useState({ metrics: {}, data: [] });
   const [filter, setFilter] = useState('ALL');
+  const [downloadingGuidelines, setDownloadingGuidelines] = useState(false);
 
   const fetchDashboard = async (status) => {
     try {
@@ -41,6 +40,38 @@ const FacultyHome = () => {
   const handleFilterChange = (newStatus) => {
     setFilter(newStatus);
     fetchDashboard(newStatus);
+  };
+
+  const handleDownloadGuidelines = async () => {
+    try {
+      setDownloadingGuidelines(true);
+      const token = localStorage.getItem('access_token');
+      const base = import.meta.env.VITE_API_BASE_URL;
+      const res = await fetch(`${base}/api/incharge/guidelines/download`, {
+        headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        }
+      });
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || 'Failed to download faculty guidelines');
+      }
+
+      const blob = await res.blob();
+      const url = window.URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'faculty_internship_guidelines.pdf';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      alert(err.message || 'Unable to download guidelines');
+    } finally {
+      setDownloadingGuidelines(false);
+    }
   };
 
   const { metrics, data } = dashboardData;
@@ -73,9 +104,9 @@ const FacultyHome = () => {
         />
         <StatCard
           icon={<Clock className="text-blue-600" />}
-          label="Expiring Internships"
+          label="On Hold Requests"
           value={metrics?.on_hold || 0}
-          subtext="Next 7 Days"
+          subtext="Needs student correction"
           color="border-blue-200"
         />
         <StatCard
@@ -118,8 +149,12 @@ const FacultyHome = () => {
                       {new Date(req.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
                     </span>
                     <button
-                      onClick={() => navigate('/document-faculty', { state: { requestId: req.id } })}
+                      onClick={() => navigate('/document-faculty', {
+                        state: { internshipId: req.internships?.id || null }
+                      })}
                       className="p-2 bg-gray-50 text-gray-400 group-hover:bg-blue-600 group-hover:text-white rounded-lg transition-all shadow-sm"
+                      disabled={!req.internships?.id}
+                      title={req.internships?.id ? 'Open internship verification' : 'No internship linked to this request'}
                     >
                       <ArrowRight size={16} />
                     </button>
@@ -139,21 +174,27 @@ const FacultyHome = () => {
             <div className="relative z-10">
               <h3 className="font-bold text-lg mb-2">Documentation</h3>
               <p className="text-blue-100 text-xs mb-4 leading-relaxed">Download guidelines for course credit mapping and rubric evaluations.</p>
-              <button className="bg-white/10 backdrop-blur-md border border-white/20 text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-white/20 transition-all">
-                Download PDF
+              <button
+                onClick={handleDownloadGuidelines}
+                disabled={downloadingGuidelines}
+                className="bg-white/10 backdrop-blur-md border border-white/20 text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-white/20 transition-all disabled:opacity-60"
+              >
+                {downloadingGuidelines ? 'Preparing PDF…' : 'Download PDF'}
               </button>
             </div>
             <CheckCircle2 size={100} className="absolute -bottom-4 -right-4 text-white opacity-10 group-hover:rotate-12 transition-transform" />
           </div>
 
           <div className="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm">
-            <h3 className="font-bold text-gray-400 mb-4 text-[10px] uppercase tracking-[0.2em]">Quick Navigation</h3>
-            <div className="grid grid-cols-2 gap-2">
-              <QuickLink label="Verify Internships" to="/document-faculty" />
-              <QuickLink label="OD Requests" to="/od-faculty" />
-              <QuickLink label="Bonafides" to="/bonafide-faculty" />
-              <QuickLink label="Profile Setup" to="/profile-faculty" />
+            <h3 className="font-bold text-gray-400 mb-4 text-[10px] uppercase tracking-[0.2em]">Faculty Snapshot</h3>
+            <div className="space-y-3 text-xs">
+              <p className="text-gray-600">Pending approvals: <span className="font-bold text-slate-800">{metrics?.pending || 0}</span></p>
+              <p className="text-gray-600">On-hold corrections: <span className="font-bold text-slate-800">{metrics?.on_hold || 0}</span></p>
+              <p className="text-gray-600">Total active requests: <span className="font-bold text-slate-800">{metrics?.total || data?.length || 0}</span></p>
             </div>
+            <p className="text-[11px] text-gray-400 mt-4">
+              Use the recent activity list above to jump directly into the next verification task.
+            </p>
           </div>
         </div>
       </div>
@@ -170,12 +211,6 @@ const StatCard = ({ icon, label, value, color, subtext }) => (
       {subtext && <p className="text-[10px] text-blue-500 font-bold mt-1 uppercase">{subtext}</p>}
     </div>
   </div>
-);
-
-const QuickLink = ({ label, to }) => (
-  <Link to={to} className="flex items-center justify-center p-3 bg-gray-50 rounded-xl text-[11px] font-bold text-gray-600 hover:bg-[#0e4ea7] hover:text-white transition-all text-center">
-    {label}
-  </Link>
 );
 
 export default FacultyHome;
