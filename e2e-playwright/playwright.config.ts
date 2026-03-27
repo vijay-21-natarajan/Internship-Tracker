@@ -9,6 +9,8 @@ const apiURL = process.env.E2E_API_URL || 'http://localhost:5001';
 
 export default defineConfig({
   testDir: './tests',
+  fullyParallel: false,
+  workers: 1,
   timeout: 180_000,
   expect: { timeout: 20_000 },
   retries: 0,

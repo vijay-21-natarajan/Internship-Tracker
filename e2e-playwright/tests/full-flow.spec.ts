@@ -76,11 +76,23 @@ test.describe('Internship Portal full flow', () => {
     const internshipCard = page.locator('div.group').filter({ hasText: companyName }).first();
     await internshipCard.locator('button').last().click();
 
-    const completionDocAlreadyPresent = await page.getByText(/completion certificate/i).first().isVisible();
-    if (!completionDocAlreadyPresent) {
-      await page.locator('select').filter({ has: page.locator('option:has-text("Completion Certificate")') }).first().selectOption('Completion Certificate');
-      await page.locator('input[type="file"]').last().setInputFiles(COMPLETION_CERT_FILE);
-      await expect(page.getByText(/completion certificate/i).first()).toBeVisible({ timeout: 60_000 });
+    const completionOptionCount = await page
+      .locator('div:has(h5:has-text("Add Missing Document")) select option')
+      .filter({ hasText: 'Completion Certificate' })
+      .count();
+
+    if (completionOptionCount > 0) {
+      const workspaceSection = page.locator('div').filter({ hasText: /add missing document/i }).first();
+      const workspaceSelect = workspaceSection.locator('select').first();
+      await workspaceSelect.selectOption('Completion Certificate');
+
+      const workspaceFileInput = workspaceSection.locator('input[type="file"]').first();
+      await expect(workspaceFileInput).toBeVisible({ timeout: 15_000 });
+      await workspaceFileInput.setInputFiles(COMPLETION_CERT_FILE);
+
+      await expect(
+        page.locator('div:has(h5:has-text("Add Missing Document")) select option').filter({ hasText: 'Completion Certificate' })
+      ).toHaveCount(0, { timeout: 60_000 });
     }
 
     // 4) Create a bonafide request (decoupled path)
