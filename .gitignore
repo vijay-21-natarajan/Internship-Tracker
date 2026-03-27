@@ -121,3 +121,9 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+
+
+# for playwright test
+
+playwright
+playwright-report
