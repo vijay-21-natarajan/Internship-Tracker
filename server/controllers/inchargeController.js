@@ -1,4 +1,5 @@
 const supabase = require('../config/db');
+const { sendStudentRequestCommentEmail } = require('../utils/mailer');
 
 const parseStipend = (value) => {
     if (value === null || value === undefined) return null;
@@ -203,7 +204,7 @@ exports.updateRequestStatus = async (req, res) => {
         // 1. Get current status to log history
         const { data: currentReq, error: fetchErr } = await supabase
             .from('document_requests')
-            .select('status')
+            .select('status, student_user_id, request_type_id')
             .eq('id', id)
             .single();
 
@@ -250,7 +251,47 @@ exports.updateRequestStatus = async (req, res) => {
             entity_id: id
         }]);
 
-        res.status(200).json({ success: true, data: updatedReq });
+        let emailNotification = { sent: false, skipped: true, reason: 'not_attempted' };
+
+        if (['ON_HOLD', 'REJECTED'].includes(status)) {
+            const [studentUserResult, studentProfileResult, requestTypeResult] = await Promise.all([
+                supabase
+                    .from('users')
+                    .select('email')
+                    .eq('id', currentReq.student_user_id)
+                    .maybeSingle(),
+                supabase
+                    .from('student_profiles')
+                    .select('full_name')
+                    .eq('user_id', currentReq.student_user_id)
+                    .maybeSingle(),
+                supabase
+                    .from('request_types')
+                    .select('name')
+                    .eq('id', currentReq.request_type_id)
+                    .maybeSingle()
+            ]);
+
+            emailNotification = await sendStudentRequestCommentEmail({
+                toEmail: studentUserResult.data?.email,
+                studentName: studentProfileResult.data?.full_name,
+                requestId: id,
+                requestTypeName: requestTypeResult.data?.name,
+                status,
+                comment: incharge_comment
+            });
+
+            if (!emailNotification.sent && !emailNotification.skipped) {
+                console.warn('Student request comment email failed:', {
+                    requestId: id,
+                    status,
+                    reason: emailNotification.reason,
+                    error: emailNotification.error
+                });
+            }
+        }
+
+        res.status(200).json({ success: true, data: updatedReq, email_notification: emailNotification });
 
     } catch (err) {
         console.error('Update Request Status Error:', err);

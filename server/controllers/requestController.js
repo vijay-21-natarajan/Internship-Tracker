@@ -292,6 +292,17 @@ exports.getRequestDetails = async (req, res) => {
             return res.status(403).json({ success: false, error: 'Not authorized to view this request' });
         }
 
+        // In-charge users can use this for direct student communication (mailto flow in UI).
+        if (role === 'INCHARGE' && request.student_user_id) {
+            const { data: studentUser } = await supabase
+                .from('users')
+                .select('email')
+                .eq('id', request.student_user_id)
+                .maybeSingle();
+
+            request.student_email = studentUser?.email || null;
+        }
+
         // Order submissions and history for easier frontend consumption
         request.request_submissions.sort((a, b) => new Date(b.submitted_at) - new Date(a.submitted_at));
         request.request_status_history.sort((a, b) => new Date(b.changed_at) - new Date(a.changed_at));

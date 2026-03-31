@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, CheckCircle2, Clock, XCircle, FileText, AlertCircle, Loader2 } from 'lucide-react';
+import { X, CheckCircle2, Clock, XCircle, FileText, AlertCircle, Loader2, Mail } from 'lucide-react';
 import { apiFetch } from '../../../lib/api';
 
 export const RequestSlideOver = ({ requestId, onClose, onRefresh }) => {
@@ -45,6 +45,35 @@ export const RequestSlideOver = ({ requestId, onClose, onRefresh }) => {
         }
     };
 
+    const handleNotifyByEmail = () => {
+        const email = request?.student_email;
+        if (!email) {
+            alert('Student email is unavailable for this request.');
+            return;
+        }
+
+        const shortId = requestId?.slice(0, 8) || 'request';
+        const requestType = request?.request_types?.name || 'Document Request';
+        const studentName = request?.student_profiles?.full_name || 'Student';
+        const commentText = comment.trim() || request?.incharge_comment || 'Please review and update your submission.';
+        const subject = `${requestType} - Changes required (#${shortId})`;
+        const body = [
+            `Hi ${studentName},`,
+            '',
+            `Changes are required for your ${requestType} request (#${shortId}).`,
+            '',
+            `Faculty comment:`,
+            commentText,
+            '',
+            'Please update and resubmit your request in the portal.',
+            '',
+            'Regards,',
+            'Faculty In-charge'
+        ].join('\n');
+
+        window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    };
+
     if (!requestId) return null;
 
     return (
@@ -81,6 +110,9 @@ export const RequestSlideOver = ({ requestId, onClose, onRefresh }) => {
                                 <div>
                                     <h3 className="font-bold text-slate-800">{request.student_profiles?.full_name}</h3>
                                     <p className="text-sm font-medium text-gray-500">{request.student_profiles?.reg_no} • {request.student_profiles?.dept} Year {request.student_profiles?.year}</p>
+                                    {request.student_email && (
+                                        <p className="text-xs font-medium text-gray-500 mt-0.5">{request.student_email}</p>
+                                    )}
                                 </div>
                             </div>
 
@@ -136,6 +168,13 @@ export const RequestSlideOver = ({ requestId, onClose, onRefresh }) => {
                                         value={comment}
                                         onChange={(e) => setComment(e.target.value)}
                                     />
+                                    <button
+                                        type="button"
+                                        onClick={handleNotifyByEmail}
+                                        className="w-full mb-3 flex items-center justify-center gap-2 bg-blue-50 text-[#0e4ea7] py-2.5 rounded-xl font-bold text-xs hover:bg-blue-100 transition-all"
+                                    >
+                                        <Mail size={15} /> Open Email Draft To Student
+                                    </button>
                                     <div className="grid grid-cols-3 gap-2">
                                         <button
                                             disabled={actionLoading}

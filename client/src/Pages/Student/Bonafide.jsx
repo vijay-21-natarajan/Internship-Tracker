@@ -484,7 +484,7 @@ export default function Bonafide() {
             <form onSubmit={handleSubmit} className="p-8 space-y-6">
               {isResubmitMode && (
                 <div className="p-4 bg-amber-50 border border-amber-100 rounded-xl mb-4">
-                  <p className="text-xs font-bold text-amber-700">Reason for Hold: {incharge_comment}</p>
+                  <p className="text-xs font-bold text-amber-700">Reason for Hold: {inchargeComment || 'Please update your previous submission and resubmit.'}</p>
                 </div>
               )}
 

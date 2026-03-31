@@ -474,6 +474,7 @@ For workspace document sync to persist correctly, this endpoint must exist and b
 1. **Recent Activity → Internship Verification deep-link**
    - `FacultyHome.jsx` now navigates with `state.internshipId`.
    - `DocumentVerification.jsx` now auto-opens the internship review slide-over when that state is present.
+   - Fixed initialization order in `DocumentVerification.jsx` (`useLocation()` is now resolved before initializing `autoOpenInternshipId`).
 
 2. **Faculty guidelines PDF download implemented**
    - Backend:
@@ -485,12 +486,14 @@ For workspace document sync to persist correctly, this endpoint must exist and b
 3. **Verification page filters cleaned and stabilized**
    - `DocumentVerification.jsx`:
      - Quick toggles now toggle OFF when clicked again.
-     - Replaced roll number start/end with one numeric roll number search field (`reg_no`).
+     - Replaced roll number start/end with one numeric roll number search field (`reg_no`) and updated behavior to exact-or-prefix matching.
      - Removed department dropdown filter.
      - Batch labels now render as `Batch <year> (Year <n>)` (example: Year 3 -> Batch 2027).
+     - Updated search UX copy to avoid “global search” over-promising.
 
-4. **Faculty-to-student correction loop added for internships**
-   - `InternshipSlideOver.jsx` now supports `verification_comment` while verifying/rejecting.
+4. **Faculty-to-student correction loop expanded for internships**
+   - `InternshipSlideOver.jsx` now supports `verification_comment` while verifying/requesting changes/rejecting.
+   - Added **Request Changes** action (keeps internship in `PENDING` with a mandatory correction note).
    - Reject action requires a correction note.
    - Student page (`MyInternship.jsx`) now surfaces faculty correction notes when status is `REJECTED`.
 
@@ -507,6 +510,15 @@ For workspace document sync to persist correctly, this endpoint must exist and b
 7. **OD and Bonafide pages cleanup**
    - Removed department filter dropdown from `OdRequests.jsx` and `BonafideRequests.jsx`.
    - Reduced title redundancy and kept request queues focused on actionable status/search.
+
+8. **Backend filter parity cleanup**
+   - `GET /api/incharge/dashboard` no longer applies `dept` query filtering and no longer includes department in free-text `q` search fields.
+   - `GET /api/incharge/internships` no longer supports `dept`, `reg_no_start`, or `reg_no_end` filters.
+   - Internship free-text `q` search no longer includes department field, matching frontend filter structure.
+
+9. **Faculty home action panel simplified**
+   - Replaced quick navigation style block with a non-navigation **Faculty Snapshot** summary panel.
+   - Clarified title-card wording (`On Hold Requests`) to remove ambiguity from expiring-internship phrasing.
 
 ### Migration Needed For Faculty Comments
 
