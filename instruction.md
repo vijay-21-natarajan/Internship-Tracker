@@ -1,6 +1,5 @@
 # Internship Portal — Frontend Integration Specification
 
-## Context for the LLM
 
 You are modifying an **existing React frontend** to connect it to a **fully built Express.js backend**. The frontend currently has complete UI/UX (Tailwind CSS, nice animations, components) but uses **only hardcoded mock data** — no real API calls exist yet. Your job is to wire each page to its corresponding backend APIs without breaking the existing UI design and structure.
 
