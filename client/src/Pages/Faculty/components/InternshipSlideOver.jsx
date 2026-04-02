@@ -121,7 +121,7 @@ export const InternshipSlideOver = ({ internship, onClose, onRefresh }) => {
                     {/* Action Area */}
                     {internship.verification_status === 'PENDING' ? (
                         <div className="bg-white p-5 rounded-2xl border-t-4 border-[#0e4ea7] shadow-sm">
-                            <h4 className="font-bold text-slate-800 mb-3">Verification Action</h4>
+                            <h4 className="font-bold text-slate-800 mb-3">Faculty Action</h4>
                             <textarea
                                 value={verificationComment}
                                 onChange={(e) => setVerificationComment(e.target.value)}
