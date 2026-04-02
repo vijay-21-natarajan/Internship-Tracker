@@ -160,140 +160,155 @@ const FacultyInsights = () => {
 
   if (loading) {
     return (
-      <div className="p-10 text-center flex flex-col items-center gap-2">
+      <div className="min-h-screen flex flex-col items-center justify-center gap-2 bg-[#F8FAFC]">
         <div className="w-8 h-8 border-4 border-blue-200 border-t-blue-600 rounded-full animate-spin"></div>
-        <p className="text-sm text-gray-400">Loading insights...</p>
+        <p className="text-sm text-gray-400 font-medium">Loading insights...</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-gray-800">Internship Insights</h2>
-          <p className="text-sm text-gray-500 font-medium">On-demand verification, completion, and credit mapping analytics.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {WINDOW_OPTIONS.map((option) => (
+    // Outer container with responsive padding and max width to prevent edge-touching
+    <div className="min-h-screen bg-[#F8FAFC] pt-8 pb-12 px-4 md:px-8 lg:px-12">
+      <div className="max-w-7xl mx-auto space-y-8 animate-in fade-in duration-500">
+        
+        {/* Header Section */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div>
+            <h2 className="text-3xl font-black text-gray-900 tracking-tight">Internship Insights</h2>
+            <p className="text-sm text-gray-500 font-medium mt-1">On-demand verification, completion, and credit mapping analytics.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {WINDOW_OPTIONS.map((option) => (
+              <button
+                key={option.key}
+                onClick={() => setWindowKey(option.key)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold border transition-all ${windowKey === option.key
+                  ? 'bg-[#0e4ea7] text-white border-[#0e4ea7] shadow-md'
+                  : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'
+                  }`}
+              >
+                {option.label}
+              </button>
+            ))}
             <button
-              key={option.key}
-              onClick={() => setWindowKey(option.key)}
-              className={`px-3 py-2 rounded-xl text-xs font-bold border ${windowKey === option.key
-                ? 'bg-[#0e4ea7] text-white border-[#0e4ea7]'
-                : 'bg-white border-gray-200 text-gray-600'
-                }`}
+              onClick={exportInsightsCsv}
+              className="flex items-center gap-2 px-5 py-2.5 border border-gray-200 bg-white rounded-xl text-sm font-bold text-gray-700 hover:bg-gray-50 hover:shadow-sm transition-all"
             >
-              {option.label}
+              <Download size={18} /> Export Insights
             </button>
-          ))}
-          <button
-            onClick={exportInsightsCsv}
-            className="flex items-center gap-2 px-4 py-2 border border-gray-200 bg-white rounded-xl text-sm font-semibold text-gray-600 hover:bg-gray-50"
-          >
-            <Download size={16} /> Export Insights
-          </button>
+          </div>
         </div>
-      </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-        {[
-          { label: 'Total Internships', value: summary.total, sub: 'Current filtered dataset', icon: <Briefcase size={20} />, color: '#0e4ea7' },
-          { label: 'Verification Rate', value: `${summary.verifiedRate}%`, sub: `${summary.verified} verified`, icon: <ShieldCheck size={20} />, color: '#10b981' },
-          { label: 'Completion Rate', value: `${summary.completionRate}%`, sub: `${summary.completed} completed`, icon: <Target size={20} />, color: '#f59e0b' },
-          { label: 'Pending Reviews', value: summary.pending, sub: 'Needs faculty action', icon: <Clock3 size={20} />, color: '#ef4444' }
-        ].map((stat) => (
-          <div key={stat.label} className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm flex flex-col justify-between">
-            <div className="flex justify-between items-center mb-4">
-              <div className="p-2 rounded-lg" style={{ backgroundColor: `${stat.color}15`, color: stat.color }}>
-                {stat.icon}
+        {/* Stats Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {[
+            { label: 'Total Internships', value: summary.total, sub: 'Current filtered dataset', icon: <Briefcase size={22} />, color: '#0e4ea7' },
+            { label: 'Verification Rate', value: `${summary.verifiedRate}%`, sub: `${summary.verified} verified`, icon: <ShieldCheck size={22} />, color: '#10b981' },
+            { label: 'Completion Rate', value: `${summary.completionRate}%`, sub: `${summary.completed} completed`, icon: <Target size={22} />, color: '#f59e0b' },
+            { label: 'Pending Reviews', value: summary.pending, sub: 'Needs faculty action', icon: <Clock3 size={22} />, color: '#ef4444' }
+          ].map((stat) => (
+            <div key={stat.label} className="bg-white p-6 rounded-[24px] border border-gray-100 shadow-sm flex flex-col justify-between hover:shadow-md transition-shadow">
+              <div className="flex justify-between items-center mb-6">
+                <div className="p-3 rounded-2xl" style={{ backgroundColor: `${stat.color}15`, color: stat.color }}>
+                  {stat.icon}
+                </div>
+              </div>
+              <div>
+                <h3 className="text-3xl font-black text-gray-900 leading-none">{stat.value}</h3>
+                <p className="text-[10px] font-black text-gray-400 uppercase tracking-[0.15em] mt-3">{stat.label}</p>
+                <p className="text-[11px] text-gray-500 font-medium mt-1">{stat.sub}</p>
               </div>
             </div>
-            <div>
-              <h3 className="text-2xl font-black text-gray-800">{stat.value}</h3>
-              <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">{stat.label}</p>
-              <p className="text-[11px] text-gray-500 mt-1">{stat.sub}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-          <div className="p-6 border-b border-gray-100 flex items-center gap-2">
-            <Layers size={18} className="text-[#0e4ea7]" />
-            <h3 className="font-bold text-gray-800">Department Performance Matrix</h3>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead className="bg-gray-50 text-[10px] font-bold text-gray-400 uppercase tracking-widest border-b border-gray-100">
-                <tr>
-                  <th className="px-6 py-4">Department</th>
-                  <th className="px-6 py-4 text-center">Internships</th>
-                  <th className="px-6 py-4 text-center">Verified %</th>
-                  <th className="px-6 py-4 text-center">Completed %</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-50">
-                {departmentRows.map((row) => (
-                  <tr key={row.dept} className="hover:bg-gray-50 transition-colors">
-                    <td className="px-6 py-4 font-bold text-gray-700 text-sm">{row.dept}</td>
-                    <td className="px-6 py-4 text-center text-sm font-medium">{row.total}</td>
-                    <td className="px-6 py-4 text-center text-sm font-medium">{row.verifiedRate}%</td>
-                    <td className="px-6 py-4 text-center text-sm font-medium">{row.completedRate}%</td>
-                  </tr>
-                ))}
-                {!departmentRows.length && (
-                  <tr>
-                    <td className="px-6 py-6 text-sm text-gray-400" colSpan={4}>No records available for this window.</td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
+          ))}
         </div>
 
-        <div className="bg-white p-6 rounded-2xl border border-gray-200 shadow-sm flex flex-col gap-6">
-          <div>
-            <h4 className="font-bold text-gray-800 text-sm mb-3">Internship Type Mix</h4>
-            <div className="space-y-3">
-              {typeRows.slice(0, 6).map((item) => (
-                <div key={item.type}>
-                  <div className="flex items-center justify-between text-xs font-semibold text-gray-600 mb-1">
-                    <span>{item.type}</span>
-                    <span>{item.count}</span>
-                  </div>
-                  <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                    <div className="h-full bg-[#0e4ea7]" style={{ width: `${item.pct}%` }}></div>
-                  </div>
-                </div>
-              ))}
-              {!typeRows.length && <p className="text-xs text-gray-400">No type data available.</p>}
+        {/* Main Content Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+          
+          {/* Table Section */}
+          <div className="lg:col-span-2 bg-white rounded-[32px] border border-gray-100 shadow-sm overflow-hidden">
+            <div className="p-7 border-b border-gray-50 flex items-center gap-3">
+              <Layers size={20} className="text-[#0e4ea7]" />
+              <h3 className="font-bold text-gray-800 text-lg">Section Performance Matrix</h3>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead className="bg-gray-50/50 text-[10px] font-black text-gray-400 uppercase tracking-widest border-b border-gray-50">
+                  <tr>
+                    <th className="px-8 py-5">Department</th>
+                    <th className="px-8 py-5 text-center">Internships</th>
+                    <th className="px-8 py-5 text-center">Verified %</th>
+                    <th className="px-8 py-5 text-center">Completed %</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                  {departmentRows.map((row) => (
+                    <tr key={row.dept} className="hover:bg-gray-50/80 transition-colors">
+                      <td className="px-8 py-5 font-bold text-gray-800 text-sm">{row.dept}</td>
+                      <td className="px-8 py-5 text-center text-sm font-bold text-gray-600">{row.total}</td>
+                      <td className="px-8 py-5 text-center text-sm font-bold text-emerald-600">{row.verifiedRate}%</td>
+                      <td className="px-8 py-5 text-center text-sm font-bold text-blue-600">{row.completedRate}%</td>
+                    </tr>
+                  ))}
+                  {!departmentRows.length && (
+                    <tr>
+                      <td className="px-8 py-10 text-sm text-gray-400 text-center font-medium" colSpan={4}>No records available for this window.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </div>
 
-          <div>
-            <h4 className="font-bold text-gray-800 text-sm mb-3">Top Technologies (Exit Survey)</h4>
-            <div className="flex flex-wrap gap-2">
-              {topTech.map((tech) => (
-                <span key={tech.tech} className="px-3 py-1.5 bg-blue-50 text-[#0e4ea7] rounded-full text-xs font-bold">
-                  {tech.tech} · {tech.count}
-                </span>
-              ))}
-              {!topTech.length && <p className="text-xs text-gray-400">No exit survey tech stack data yet.</p>}
+          {/* Sidebar Insights */}
+          <div className="flex flex-col gap-6">
+            <div className="bg-white p-7 rounded-[32px] border border-gray-100 shadow-sm">
+              <h4 className="font-bold text-gray-800 text-sm mb-5 uppercase tracking-wider flex items-center gap-2">
+                <div className="w-1 h-4 bg-[#0e4ea7] rounded-full" /> Internship Type Mix
+              </h4>
+              <div className="space-y-5">
+                {typeRows.slice(0, 6).map((item) => (
+                  <div key={item.type}>
+                    <div className="flex items-center justify-between text-xs font-bold text-gray-600 mb-2">
+                      <span>{item.type}</span>
+                      <span className="text-gray-400">{item.count}</span>
+                    </div>
+                    <div className="h-2 bg-gray-50 rounded-full overflow-hidden">
+                      <div className="h-full bg-[#0e4ea7] rounded-full transition-all duration-500" style={{ width: `${item.pct}%` }}></div>
+                    </div>
+                  </div>
+                ))}
+                {!typeRows.length && <p className="text-xs text-gray-400">No type data available.</p>}
+              </div>
             </div>
-          </div>
 
-          <div className="p-4 bg-gray-900 rounded-xl text-white">
-            <h5 className="font-bold text-sm flex items-center gap-2"><TrendingUp size={14} /> Actionable Focus</h5>
-            <p className="text-xs text-gray-300 mt-1">
-              {summary.pending > 0
-                ? `${summary.pending} internship records are still pending verification. Clearing these first will improve completion tracking.`
-                : 'No pending verifications in this window. Focus on completion and credit mapping quality checks.'}
-            </p>
-            <p className="text-xs text-gray-300 mt-2">
-              Credit-mapped internships: <strong>{summary.mappedForCredits}</strong>
-            </p>
+            <div className="bg-white p-7 rounded-[32px] border border-gray-100 shadow-sm">
+              <h4 className="font-bold text-gray-800 text-sm mb-5 uppercase tracking-wider flex items-center gap-2">
+                 <div className="w-1 h-4 bg-emerald-500 rounded-full" /> Top Technologies
+              </h4>
+              <div className="flex flex-wrap gap-2">
+                {topTech.map((tech) => (
+                  <span key={tech.tech} className="px-4 py-2 bg-blue-50/50 text-[#0e4ea7] rounded-xl text-[11px] font-black border border-blue-100/50">
+                    {tech.tech} <span className="opacity-40 mx-1">|</span> {tech.count}
+                  </span>
+                ))}
+                {!topTech.length && <p className="text-xs text-gray-400 font-medium">No exit survey tech stack data yet.</p>}
+              </div>
+            </div>
+
+            <div className="p-6 bg-gray-900 rounded-[32px] text-white shadow-xl shadow-gray-200">
+              <h5 className="font-bold text-sm flex items-center gap-2 text-blue-400"><TrendingUp size={16} /> Actionable Focus</h5>
+              <p className="text-xs text-gray-300 mt-3 leading-relaxed">
+                {summary.pending > 0
+                  ? <><span className="text-white font-bold">{summary.pending}</span> internship records are still pending verification. Clearing these first will improve completion tracking.</>
+                  : 'No pending verifications in this window. Focus on completion and credit mapping quality checks.'}
+              </p>
+              <div className="mt-4 pt-4 border-t border-gray-800 flex justify-between items-center">
+                <span className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Mapped for Credits</span>
+                <span className="text-lg font-black text-purple-400">{summary.mappedForCredits}</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
