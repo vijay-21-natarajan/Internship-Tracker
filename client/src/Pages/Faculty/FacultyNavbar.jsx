@@ -28,7 +28,7 @@ const FacultyNavbar = () => {
       
       {/* Sidebar Header */}
       <div className={`p-4 flex items-center border-b border-gray-100 ${isCollapsed ? 'justify-center' : 'justify-between'}`}>
-        {!isCollapsed && <h1 className="text-xl font-bold text-gray-800 tracking-tight">Logo</h1>}
+        {!isCollapsed && <h1 className="text-xl font-bold text-gray-800 tracking-tight">Internship In-charge</h1>}
         <button 
           onClick={() => setIsCollapsed(!isCollapsed)}
           className="p-1.5 hover:bg-gray-100 rounded-md border border-gray-200 text-gray-500 transition-colors"

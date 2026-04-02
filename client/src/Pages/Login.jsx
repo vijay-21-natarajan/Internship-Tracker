@@ -70,11 +70,11 @@ const Login = () => {
   const roles = [
     { id: 'student', label: 'Student', icon: <GraduationCap size={20}/> },
     { id: 'faculty', label: 'Faculty', icon: <User size={20}/> },
-    { id: 'admin', label: 'Admin', icon: <UserCog size={20}/> },
+    // { id: 'admin', label: 'Admin', icon: <UserCog size={20}/> },
   ];
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center p-6">
+    <div className="min-h-screen bg-[#f8fafc] flex items-center justify-center p-6" >
       <div className="max-w-[1000px] w-full grid grid-cols-1 md:grid-cols-2 bg-white rounded-[32px] shadow-2xl overflow-hidden border border-gray-100">
         
         {/* Left Side: Branding (Same as before) */}
@@ -98,7 +98,7 @@ const Login = () => {
 
           <form onSubmit={handleLogin} className="space-y-6">
             {/* Visual Role Selector */}
-            <div className="grid grid-cols-3 gap-3 mb-8">
+            <div className="grid grid-cols-2 gap-3 mb-8">
               {roles.map((r) => (
                 <button
                   key={r.id}

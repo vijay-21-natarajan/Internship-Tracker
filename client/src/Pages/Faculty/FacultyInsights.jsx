@@ -3,9 +3,9 @@ import { Download, TrendingUp, Target, Briefcase, Layers, ShieldCheck, Clock3 } 
 import { apiFetch } from '../../lib/api';
 
 const WINDOW_OPTIONS = [
-  { key: 'all', label: 'All Data' },
-  { key: '90', label: 'Last 90 Days' },
-  { key: '30', label: 'Last 30 Days' }
+  // { key: 'all', label: 'All Data' },
+  // { key: '90', label: 'Last 90 Days' },
+  // { key: '30', label: 'Last 30 Days' }
 ];
 
 const FacultyInsights = () => {

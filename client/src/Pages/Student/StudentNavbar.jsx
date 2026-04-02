@@ -35,7 +35,7 @@ export default function StudentNavbar() {
       <div className="p-4 flex items-center justify-between h-16 border-b border-slate-50">
         {!isCollapsed && (
           <span className="font-black text-xl tracking-tighter text-slate-800 px-2 italic">
-            NEXUS
+            Student Portal
           </span>
         )}
         <button 
