@@ -1,7 +1,8 @@
 # Internship and Experiential Learning Outcome Tracker
 
 A full-stack internship portal for students and faculty (in-charge) with internship tracking, document workflows, and request approvals. The frontend is React + Vite + Tailwind, and the backend is an Express API backed by Supabase (Auth, Postgres, and Storage). This README is designed so a professor can clone the repo and run the system locally.
-
+This project was developed collaboratively as part of a team.
+This repository is a fork created to showcase my contributions.
 ## What This Project Does
 - Students add internships, upload supporting documents, and submit OD/Bonafide requests.
 - Faculty verify internships, place requests on hold, approve, or reject with comments.
